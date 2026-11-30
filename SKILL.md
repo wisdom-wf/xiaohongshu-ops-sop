@@ -2,7 +2,7 @@
 name: xiaohongshu-ops-sop
 description: "小红书账号运营全流程 SOP：选题、标题与封面、图文/视频生产与质检、发布排期、14 维数据复盘、评论区服务、双池外联互动、付费生成预算门禁。Use when the user asks to 运营小红书、做选题/标题/封面、写笔记文案、图文卡片质检、发布/排期、分析账号数据/复盘、回复评论/私信、做同主题或爆款帖外联互动，或把小红书运营做成可审计的自动化闭环。Do not use for unrelated generic social-media advice."
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # 小红书运营 SOP（Xiaohongshu Ops SOP）
@@ -26,6 +26,8 @@ python3 <skill-dir>/scripts/doctor.py --config xiaohongshu-ops.yaml
 
 依赖：Python 3.10+ 与 PyYAML（`python3 -m pip install pyyaml`）。其余脚本零第三方依赖。
 浏览器执行层不绑定特定工具：任何能列出标签页、快照、点击、输入、上传的浏览器适配器（Playwright MCP、Chrome 扩展 MCP 等）都可以，见 `references/browser-execution.md`。
+
+在 **WorkBuddy** 中使用本技能（左侧边栏「专家·技能·连接器」→「技能」→「添加技能」→「上传技能」导入本仓库；装好后在对话里用自然语言提需求即可，不必记模式名），完整图文步骤见仓库 `README.md` 的「在 WorkBuddy 下使用（详细）」一节。
 
 ## 规则优先级
 
