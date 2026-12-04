@@ -273,6 +273,7 @@ python3 <skill-dir>/scripts/gen_guard.py status
 | `references/publish-runbook.md` | 网页端发布分步操作与实测坑清单 |
 | `references/source-policy.md` | 事实、来源、隐私、许可与版本治理 |
 | `references/budget-gate.md` | 付费生成预算门禁 R1–R8 |
+| `references/workbench.md` | 本地运营工作台与内容生成板块的 AI 协作规范、回写契约与原子执行纪律 |
 
 ## Scripts
 

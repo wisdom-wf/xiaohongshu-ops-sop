@@ -19,6 +19,10 @@
   - **双池外联同行爆款参考 & 评论区痛点灵感**：自动聚合 `data/outreach_queue.json` 与 `data/outreach.jsonl` 中的高赞爆款与同主题参考，以及评论区真实提问，支持一键「✨ 借壳转选题」。
   - **一键制作 & 秒级质检联动**：新增 `brainstorm_topics`、`produce_topic`、`check_topic_package` 3 个原子动作与 `/api/studio/*` 接口；点击「🚀 制作」自动标记制作中并 3 秒轮询步骤，点击「✓ 质检」2 秒本地直跑 `check_publish_package.py` 刷新质检状态。
 - `README.md` 工作台专章新增 **「5. 内容生成板块」** 图文详解与 2 张高清实机截图（`07-studio-topics.png`、`08-studio-peers.png`）。
+- **配套完整文档**：
+  - 扩写 `dashboard/README.md`：补齐 9 大视图与快捷键、内容生成闭环 Mermaid 流程图、双引擎原子执行架构、完整 HTTP API 参考、18 项工作区数据文件 Schema 映射与部署排障 FAQ。
+  - 新增 `references/workbench.md`（并注册至 `SKILL.md`）：规范 AI 助手与工作台在脑暴、一键制作、秒级质检与回执写入时的协作契约与安全边界。
+  - 同步升级 `listing/使用指南.md`（v1.0.0 → v1.3.0，新增图文版工作台操作章与速查命令）及 `listing/介绍文案.md`。
 - `tests/test_workbench.py` 新增内容生成 CRUD、质检状态探测与同行爆款聚合测试（全量 26 项通过）。
 
 ---

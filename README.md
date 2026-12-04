@@ -51,7 +51,7 @@ python3 dashboard/server.py --workspace /path/to/your-workspace --port 8770
 ./dashboard/board.sh autostart on
 ```
 
-启动后浏览器打开 `http://127.0.0.1:8770/` 即可进入工作台，详细参数与自启动说明见 [`dashboard/README.md`](dashboard/README.md)。
+启动后浏览器打开 `http://127.0.0.1:8770/` 即可进入工作台。完整架构、HTTP API、数据 Schema 与自启动排查见 [`dashboard/README.md`](dashboard/README.md)，AI 助手回写与协作规范见 [`references/workbench.md`](references/workbench.md)。
 
 ---
 
@@ -311,9 +311,10 @@ python3 dashboard/server.py --demo
 
 ```text
 ├── SKILL.md              # 主流程 SOP（AI 助手入口）
-├── references/           # 9 篇分环节规则文档
+├── references/           # 10 篇分环节规则文档（含工作台 AI 协作规范 workbench.md）
 ├── scripts/              # 9 个 Python 检查脚本（排期/质检/台账/发布包/报告/预算闸门）
 ├── dashboard/            # 本地涨粉运营工作台（零前端构建依赖，支持 --demo 与 --workspace）
+│   ├── README.md         # 工作台架构、HTTP API、数据 Schema 与部署排障手册
 │   ├── server.py         # 本地 HTTP 服务（仅监听 127.0.0.1:8770）
 │   ├── workbench.py      # 涨粉驾驶舱聚合引擎
 │   ├── timeline.py       # 06:30 起纵向双翼时间线引擎
