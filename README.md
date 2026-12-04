@@ -299,10 +299,13 @@ python3 scripts/init_workspace.py /path/to/workspace --account-name "你的账�
 # 2. 编辑工作区里的 xiaohongshu-ops.yaml，替换所有 __占位符__
 # 3. 校验配置
 python3 scripts/doctor.py --config /path/to/workspace/xiaohongshu-ops.yaml
-# 4. 跑一遍自测（26 项，含工作台与内容生成引擎测试）
+# 4. 跑一遍自测（27 项，含工作台、内容生成与视频底部白字对比度测试）
 python3 -m unittest discover -s tests -v
 # 5. 一键启动运营工作台演示模式
 python3 dashboard/server.py --demo
+# 6. （视频号可选）检测 9:16 竖屏成片手机端底部白字对比度，或自动叠加底部深色托底
+python3 scripts/video_bottom_scrim.py check --video publish/<slug>/成片.mp4 --preview /tmp/xhs_mobile_preview.png
+python3 scripts/video_bottom_scrim.py apply --in publish/<slug>/成片.mp4 --out publish/<slug>/成片_托底.mp4
 ```
 
 之后对 AI 助手说「今天发什么」「这条能不能发」「帮我复盘」就行，详细流程从 [`SKILL.md`](SKILL.md) 读起。
@@ -312,7 +315,7 @@ python3 dashboard/server.py --demo
 ```text
 ├── SKILL.md              # 主流程 SOP（AI 助手入口）
 ├── references/           # 10 篇分环节规则文档（含工作台 AI 协作规范 workbench.md）
-├── scripts/              # 9 个 Python 检查脚本（排期/质检/台账/发布包/报告/预算闸门）
+├── scripts/              # 10 个 Python 检查/工具脚本（排期/质检/台账/发布包/报告/预算闸门/视频底部托底）
 ├── dashboard/            # 本地涨粉运营工作台（零前端构建依赖，支持 --demo 与 --workspace）
 │   ├── README.md         # 工作台架构、HTTP API、数据 Schema 与部署排障手册
 │   ├── server.py         # 本地 HTTP 服务（仅监听 127.0.0.1:8770）
@@ -320,12 +323,12 @@ python3 dashboard/server.py --demo
 │   ├── timeline.py       # 06:30 起纵向双翼时间线引擎
 │   ├── conversion_pools.py # 三大转粉目标池引擎（赞藏/留言/外联）
 │   ├── content_studio.py # 内容生成引擎（脑暴/多维选题库/同行爆款参考/质检联动）
-│   ├── atomic_actions.py # 18 项原子指令目录与双引擎派发器
+│   ├── atomic_actions.py # 19 项原子指令目录与双引擎派发器（含一键上线/挂平台定时）
 │   ├── web/              # 前端界面（index.html / styles.css / charts.js / app.js）
 │   ├── examples/         # 内置 Demo 工作区（自动平移到当日日期，不污染仓库）
 │   └── board.sh          # 启停与 macOS 开机自启动脚本（LaunchAgent）
 ├── assets/               # 配置模板 + 7 个填写模板
-├── tests/                # 26 项单元测试（SOP 脚本 + 工作台引擎）
+├── tests/                # 27 项单元测试（SOP 脚本 + 视频托底对比度 + 工作台引擎）
 ├── listing/              # 上架物料：介绍文案、封面图、.skill 安装包、图文使用指南、工作台截图
 │   ├── 工作台截图/        # 8 张工作台高清实机界面截图
 │   ├── 使用指南.md        # 大白话教程（安装→配置→日常话术→FAQ）
@@ -360,7 +363,7 @@ python3 dashboard/server.py --demo
 
 ## 变更说明
 
-版本与逐条变更见 [CHANGELOG.md](CHANGELOG.md)。当前版本 **1.3.0**：工作台新增「内容生成（Content Studio）」板块（脑暴新选题 / 多维选题库 / 同行爆款参考 / 一键制作与质检联动）；1.2.0 合入本地涨粉运营工作台与图文专章；1.1.1 新增 WorkBuddy 专章；1.1.0 新增定时编排与结果判据；1.0.0 为初始公开版。
+版本与逐条变更见 [CHANGELOG.md](CHANGELOG.md)。当前版本 **1.3.2**：新增 9:16 竖屏视频手机端底部深色渐变托底与白字对比度自动检测工具（`scripts/video_bottom_scrim.py`），并打通工作台三处「📤 上线」发布/挂定时入口与视频流式预览；1.3.0 新增「内容生成（Content Studio）」板块；1.2.0 合入本地涨粉运营工作台与图文专章；1.1.1 新增 WorkBuddy 专章；1.1.0 新增定时编排与结果判据；1.0.0 为初始公开版。
 
 ## 许可
 

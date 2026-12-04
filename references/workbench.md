@@ -40,6 +40,7 @@
    - 运行 `python3 scripts/check_publish_package.py publish/<slug> --config xiaohongshu-ops.yaml --kind image --json`，确认 `"ok": true`。
 2. **视频选题（`kind="video"`）**：
    - 产出符合缺口钩子/立场/出处结构的 45–60 秒脚本与本地零成本可看版；**严禁未经 `scripts/gen_guard.py` R1–R8 预算门禁发起任何付费图/视频生成**。
+   - 竖屏底部必须叠加深色渐变托底且内嵌字幕 `MarginV ≥ 460`，运行 `python3 scripts/video_bottom_scrim.py check --video publish/<slug>/成片.mp4` 确认手机端原生白色标题/文案区对比度 `≥ 4.5:1`（浅色或受保护模板成片可用 `video_bottom_scrim.py apply` 后置叠底）。
    - 落齐 `publish/<slug>/title.txt`、`body.txt` 与成片文件，运行 `check_publish_package.py --kind video --json`。
 3. **回写选题库状态**：
    - 质检通过后，调用 `content_studio.update_topic(topic_id, {"package": "publish/<slug>", "stage": "ready"})` 与 `content_studio.save_qc_cache("publish/<slug>", parsed_json)`。
@@ -50,6 +51,12 @@
 
 - 属于本地只读脚本直跑（约 2 秒），直接调用 `scripts/check_publish_package.py --json`。
 - 自动把 `{ok, errors, warnings, kind}` 缓存进 `topics.json` 的 `qc_cache`，若 `ok=true` 则把绑定选题晋级为 `ready`。
+
+### 2.4 一键上线与挂平台定时（`publish_package`）
+
+- 触发入口：选题库操作列、右侧发布包透视抽屉（支持 `<video>` 分片流式播放与图文 270px/V01–V10 复核）、以及发布排期列表均提供 **「📤 上线」** 按钮。
+- 前置硬门：`POST /api/studio/publish` 先同步运行 `check_publish_package.py`（未过审直接阻断），再自动核验目标日期是否已满 2 条或撞槽并给出空闲槽位建议；二次确认后才派发 `publish_package` 原子指令。
+- 落地回写：真实上传并回读 `noteId`（定时模式同时回读 `schedule_post_time`）后，回写 `dashboard/data/platform_schedules.jsonl` 与 `topics.json`，收尾确认浏览器受控标签残留为 0。
 
 ---
 
@@ -81,6 +88,6 @@ python3 dashboard/server.py --demo
 # 挂载真实账号工作区
 python3 dashboard/server.py --workspace /path/to/workspace --port 8770
 
-# 运行全部 26 项单元测试（含工作台与内容生成引擎）
+# 运行全部 27 项单元测试（含工作台、内容生成与视频底部托底对比度测试）
 python3 -m unittest discover -s tests -v
 ```

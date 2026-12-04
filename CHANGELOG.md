@@ -7,6 +7,22 @@
 
 ---
 
+## 1.3.2（2026-12-04）
+
+**主题：新增 9:16 竖屏视频手机端底部深色安全托底工具与白字对比度硬规则，同步升级配套文档。**
+
+- **新增 `scripts/video_bottom_scrim.py`**：
+  - `ensure`：生成 1080×1920 平滑深墨蓝（`#0E1422`）底部渐变托底 RGBA 图层（`y=1320..1920` 渐暗至 94% 不透明度，上方 68.8% 零遮挡）。
+  - `apply`：给任意已有/受保护视频模板成片后置叠底（保留原音轨，不解包模板）。
+  - `check`：多时间点抽帧检测小红书手机端底部原生白字区（`y=1560..1830`）与 `#FFFFFF` 的 WCAG 对比度（低于 `4.5:1` 报错），并可输出带模拟小红书手机端白色 `@昵称 + 标题 + 文案开头` 叠层的直观对比预览图。
+- **规则与指令固化**：
+  - `references/content-quality.md` 新增「手机端底部安全托底」硬规则（`MarginV ≥ 460`、`safe.bottom ≥ 560`、底部白字对比度 `≥ 4.5:1`）及视频发布前检查项。
+  - `dashboard/atomic_actions.py` 更新 `produce_topic` 视频制作指令，将 `video_bottom_scrim.py check` 纳入发布前必检门禁。
+  - `tests/test_scripts.py` 新增 `test_video_bottom_scrim_raises_contrast` 单元测试（全量 27 项通过）。
+  - 同步更新 `README.md`、`SKILL.md`、`dashboard/README.md`、`references/workbench.md`、`listing/使用指南.md`。
+
+---
+
 ## 1.3.1（2026-12-04）
 
 **主题：打通内容生成产物的一键上线/挂定时闭环、抽屉视频流式预览与排期冲突硬门校验。**

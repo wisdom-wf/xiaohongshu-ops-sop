@@ -1,6 +1,6 @@
 # 小红书涨粉运营工作台 · 架构、API 与数据协议手册
 
-> 对应版本：`xiaohongshu-ops-sop` v1.3.0  
+> 对应版本：`xiaohongshu-ops-sop` v1.3.2  
 > 定位：零前端构建依赖的本地涨粉作战台（Python 3.10+ 标准库 + PyYAML），仅监听 `127.0.0.1:8770`，实时直读工作区台账，打通「涨粉目标拆解 → 三大转粉目标池 → 06:30 双翼时间线 → 内容生成（脑暴/选题库/同行爆款/一键制作与质检）→ 原子指令执行」。
 
 ---
@@ -72,7 +72,7 @@ flowchart LR
   B -->|"一键 🚀 制作<br/>POST /api/studio/produce"| C["AI 代理按 SOP 制作<br/>制作中 producing (3s 轮询)"]
   C -->|"生成 publish/<slug> +<br/>270px + visual-review.json"| D["一键 ✓ 质检<br/>POST /api/studio/check"]
   D -->|"check_publish_package ok:true"| E["质检通过待发 ready<br/>👁 侧拉透视 270px & V01-V10"]
-  E -->|"绑定排期 & 平台定时"| F["已挂定时 scheduled → 已发布 published<br/>自动交叉核对 platform_schedules & profile_notes"]
+  E -->|"📤 上线 (POST /api/studio/publish)<br/>双硬门质检 + 槽位冲突校验"| F["已挂定时 scheduled → 已发布 published<br/>自动交叉核对 platform_schedules & profile_notes"]
 ```
 
 - **实时状态联动**：选题库绝不要求人工反复改状态——绑定 `publish/<slug>` 后，每次刷新自动实时探测目录文件完整度、`visual-review.json`（V01–V10 通过数）、`check_publish_package.py` 缓存结论、平台定时台账以及正在运行的 `inbox.jsonl` 制作任务。
