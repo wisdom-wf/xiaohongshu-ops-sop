@@ -89,9 +89,10 @@ MIME = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".webp": "image/webp",
+    ".mp4": "video/mp4",
 }
 
-MEDIA_ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+MEDIA_ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".webp", ".mp4"}
 
 
 def read_inbox() -> list[dict]:
@@ -405,10 +406,33 @@ class Handler(BaseHTTPRequestHandler):
                 and os.path.isfile(target)
                 and ext in MEDIA_ALLOWED_EXT
             ):
+                file_size = os.path.getsize(target)
+                range_hdr = self.headers.get("Range")
+                if range_hdr and range_hdr.startswith("bytes="):
+                    try:
+                        start_s, end_s = range_hdr[6:].split("-", 1)
+                        start = int(start_s) if start_s else 0
+                        end = int(end_s) if end_s else file_size - 1
+                        end = min(end, file_size - 1)
+                        length = max(0, end - start + 1)
+                        with open(target, "rb") as fh:
+                            fh.seek(start)
+                            chunk = fh.read(length)
+                        self.send_response(206)
+                        self.send_header("Content-Type", MIME[ext])
+                        self.send_header("Accept-Ranges", "bytes")
+                        self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
+                        self.send_header("Content-Length", str(len(chunk)))
+                        self.end_headers()
+                        self.wfile.write(chunk)
+                        return
+                    except Exception:
+                        pass
                 with open(target, "rb") as fh:
                     body = fh.read()
                 self.send_response(200)
                 self.send_header("Content-Type", MIME[ext])
+                self.send_header("Accept-Ranges", "bytes")
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "max-age=300")
                 self.end_headers()
@@ -759,6 +783,107 @@ class Handler(BaseHTTPRequestHandler):
             res = atomic_actions.dispatch_atomic(
                 "check_topic_package", params, append_inbox, trigger_autoexec
             )
+            self._json(res, 200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/studio/publish":
+            pkg = (body.get("package") or "").strip().strip("/")
+            if not pkg:
+                self._json({"ok": False, "error": "缺少发布包路径（package）"}, 400)
+                return
+            if not pkg.startswith("publish/"):
+                pkg = "publish/" + pkg
+            kind = (body.get("kind") or "image").strip().lower()
+            pub_mode = (body.get("mode") or "schedule").strip().lower()
+            sched_date = (body.get("scheduled_date") or "").strip()
+            sched_time = (body.get("scheduled_time") or "").strip()
+            topic_id = (body.get("topic_id") or "").strip()
+            title = (body.get("title") or "").strip()
+            force_conflict = bool(body.get("force_conflict"))
+
+            checker_script = os.path.join(_paths.get_skill_scripts_dir(ROOT), "check_publish_package.py")
+            if os.path.isfile(checker_script):
+                proc = subprocess.run(
+                    [sys.executable, checker_script, pkg, "--config", "xiaohongshu-ops.yaml", "--kind", kind, "--json"],
+                    cwd=ROOT, capture_output=True, text=True, timeout=30,
+                )
+                try:
+                    chk = json.loads(proc.stdout or "{}")
+                except Exception:
+                    chk = {"ok": proc.returncode == 0}
+                content_studio.save_qc_cache(pkg, {
+                    "ok": bool(chk.get("ok")),
+                    "errors": chk.get("errors") or [],
+                    "warnings": chk.get("warnings") or [],
+                    "kind": kind,
+                })
+                if not chk.get("ok"):
+                    errs = [e.get("message") if isinstance(e, dict) else str(e) for e in (chk.get("errors") or [])]
+                    self._json({
+                        "ok": False,
+                        "error": "发布包未通过硬门质检，禁止上线：" + ("；".join(errs[:3]) or "请先修复质检阻断项"),
+                        "qc": chk,
+                    }, 400)
+                    return
+
+            if pub_mode != "now":
+                if not sched_date or not sched_time:
+                    self._json({"ok": False, "error": "挂平台定时必须填写目标日期与时间"}, 400)
+                    return
+                target_dt = sched_date
+            else:
+                target_dt = datetime.now(TZ).strftime("%Y-%m-%d")
+
+            wb_sched = workbench._build_schedule(datetime.now(TZ), workbench._read_yaml(workbench.CONFIG_PATH))
+            same_day_active = [
+                x for x in (wb_sched.get("items") or [])
+                if x.get("date") == target_dt
+                and x.get("status") in ("scheduled", "published", "queued")
+                and (x.get("slug") or "").strip("/") != pkg
+            ]
+            if len(same_day_active) >= 2 and not force_conflict:
+                titles_str = "、".join(f"《{x.get('title')}》({x.get('time')})" for x in same_day_active)
+                self._json({
+                    "ok": False,
+                    "conflict": True,
+                    "error": f"{target_dt} 当天已有 {len(same_day_active)} 条排期（{titles_str}），已达每日最多 2 条上限！请改选空闲日期。",
+                }, 400)
+                return
+            if pub_mode != "now" and any(x.get("time") == sched_time for x in same_day_active) and not force_conflict:
+                self._json({
+                    "ok": False,
+                    "conflict": True,
+                    "error": f"{target_dt} {sched_time} 已存在同时间槽位的定时笔记，请错开时间或换日期。",
+                }, 400)
+                return
+
+            if not title:
+                pkg_detail = workbench.inspect_package(pkg)
+                title = pkg_detail.get("title") or os.path.basename(pkg)
+
+            params = {
+                "topic_id": topic_id,
+                "target_name": f"{title} ({'立即发' if pub_mode == 'now' else sched_date + ' ' + sched_time})",
+                "title": title,
+                "package": pkg,
+                "kind": kind,
+                "publish_mode": pub_mode,
+                "scheduled_date": sched_date,
+                "scheduled_time": sched_time,
+            }
+            res = atomic_actions.dispatch_atomic(
+                "publish_package", params, append_inbox, trigger_autoexec
+            )
+            if res.get("ok") and topic_id:
+                patch = {
+                    "package": pkg,
+                    "active_task_id": (res.get("item") or {}).get("id") or "",
+                    "publish_queued": True,
+                }
+                if pub_mode != "now":
+                    patch["scheduled_date"] = sched_date
+                    patch["scheduled_time"] = sched_time
+                content_studio.update_topic(topic_id, patch)
             self._json(res, 200 if res.get("ok") else 400)
             return
 

@@ -352,15 +352,51 @@ def inspect_package(slug: str) -> dict:
     imgs_dir = os.path.join(pkg_dir, "images")
     card_urls = []
     if os.path.isdir(imgs_dir):
-        for p in sorted(glob.glob(os.path.join(imgs_dir, "*.png"))):
+        for p in sorted(glob.glob(os.path.join(imgs_dir, "*.png")) + glob.glob(os.path.join(imgs_dir, "*.jpg")) + glob.glob(os.path.join(imgs_dir, "*.webp"))):
+            u = _media_url(p)
+            if u:
+                card_urls.append({"name": os.path.basename(p), "url": u})
+    else:
+        for p in sorted(glob.glob(os.path.join(pkg_dir, "*.png")) + glob.glob(os.path.join(pkg_dir, "*.jpg")) + glob.glob(os.path.join(pkg_dir, "*.webp"))):
+            bn = os.path.basename(p).lower()
+            if any(k in bn for k in ("270", "contact", "sheet", "thumb", "preview")):
+                continue
             u = _media_url(p)
             if u:
                 card_urls.append({"name": os.path.basename(p), "url": u})
 
+    video_urls = []
+    for vp in mp4s:
+        vu = _media_url(vp)
+        if vu:
+            sz_mb = round(os.path.getsize(vp) / (1024 * 1024), 2)
+            video_urls.append({"name": os.path.basename(vp), "url": vu, "size_mb": sz_mb})
+
     body = _read_text(os.path.join(pkg_dir, "body.txt"))
-    sources = _read_text(os.path.join(pkg_dir, "sources.md"))
+    video_script = _read_text(os.path.join(pkg_dir, "video_body.txt"))
+    sources = _read_text(os.path.join(pkg_dir, "sources.md")) or _read_text(os.path.join(pkg_dir, "来源.md"))
+    voice_ledger = _read_text(os.path.join(pkg_dir, "配音台账.md"))
     vr = _read_json(os.path.join(pkg_dir, "visual-review.json"))
     cards_json = _read_json(os.path.join(pkg_dir, "cards.json"))
+
+    linked_topic = None
+    try:
+        import content_studio
+        cs = content_studio.build_content_studio(cfg)
+        for t in cs.get("topics") or []:
+            if (t.get("package") or "").strip("/") == clean.strip("/"):
+                linked_topic = {
+                    "id": t.get("id"),
+                    "stage": t.get("stage"),
+                    "scheduled_date": t.get("scheduled_date") or "",
+                    "scheduled_time": t.get("scheduled_time") or "",
+                    "publish_status": t.get("publish_status") or "",
+                    "publish_label": t.get("publish_label") or "",
+                    "note_id": t.get("note_id") or "",
+                }
+                break
+    except Exception:
+        linked_topic = None
 
     return {
         "ok": True,
@@ -369,11 +405,15 @@ def inspect_package(slug: str) -> dict:
         "brief": brief,
         "title": brief.get("title") or "",
         "body": body,
+        "video_script": video_script,
         "tags": re.findall(r"#[^\s#]+", body),
         "sources": sources,
+        "voice_ledger": voice_ledger,
         "visual_review": vr,
         "cards_meta_count": len(cards_json.get("cards", [])) if isinstance(cards_json, dict) else (len(cards_json) if isinstance(cards_json, list) else 0),
         "cards": card_urls,
+        "videos": video_urls,
+        "linked_topic": linked_topic,
     }
 
 
@@ -667,6 +707,55 @@ def _build_schedule(moment: datetime, cfg: dict) -> dict:
         })
         if nid:
             seen_keys.add(("nid", nid))
+
+    # 2b. 补进内容生成选题库（topics.json / overrides）中已排期或已建包待上线的条目
+    topics_store = _read_json(os.path.join(DASH_DATA, "topics.json")) or {}
+    studio_candidates = list(topics_store.get("topics") or []) + [
+        {"id": k, **v} for k, v in (topics_store.get("overrides") or {}).items() if isinstance(v, dict)
+    ]
+    for st in studio_candidates:
+        dt = str(st.get("scheduled_date") or "").strip()[:10]
+        pkg_rel = (st.get("package") or "").strip().strip("/")
+        title = (st.get("title") or "").strip()
+        if not dt or not title:
+            continue
+        nid = (st.get("note_id") or "").strip() or None
+        if (nid and ("nid", nid) in seen_keys) or ("dt", dt, _norm_title(title)) in seen_keys:
+            continue
+        if any(x.get("slug") and pkg_rel and x.get("slug").strip("/") == pkg_rel for x in items):
+            continue
+        slot_kind = st.get("kind") or "image"
+        pkg_info = get_pkg(pkg_rel, slot_kind) if pkg_rel else {"exists": False, "ready": False, "issues": []}
+        st_stage = st.get("stage") or "approved"
+        if st_stage == "archived":
+            continue
+        if nid and (nid in latest_nv_notes or nid in profile_ids):
+            eff_st = "published"
+        elif st_stage in ("published", "scheduled"):
+            eff_st = st_stage
+        elif pkg_info.get("ready") or st_stage == "ready":
+            eff_st = "ready"
+        else:
+            eff_st = "to_produce"
+        items.append({
+            "id": st.get("id") or f"topic-{dt}-{_norm_title(title)[:8]}",
+            "topic_id": st.get("id"),
+            "legacy_id": None,
+            "date": dt,
+            "time": (st.get("scheduled_time") or "").strip() or ("07:30" if slot_kind == "image" else "19:30"),
+            "kind": slot_kind,
+            "title": title,
+            "pillar": st.get("pillar") or "未分类",
+            "slug": pkg_rel or None,
+            "status": eff_st,
+            "raw_status": st_stage,
+            "note_id": nid,
+            "mounted_at": None,
+            "reason": "来自内容生成选题库（已制作待挂平台定时）" if eff_st == "ready" else "来自内容生成选题库",
+            "source": "content_studio",
+            "package": pkg_info,
+        })
+        seen_keys.add(("dt", dt, _norm_title(title)))
 
     items.sort(key=lambda x: (x["date"], x["time"], 0 if x["kind"] == "image" else 1))
 

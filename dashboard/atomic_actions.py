@@ -226,6 +226,16 @@ ATOMIC_CATALOG: list[dict] = [
         "description": "本地直跑 check_publish_package.py --json 核验标题、数字兑现、视觉复核 V01–V10 与文件完整度，并实时回写选题库质检状态。",
         "needs_confirm": False,
     },
+    {
+        "id": "publish_package",
+        "pool": "publish",
+        "name": "上线发布 / 挂平台定时",
+        "mode": "agent",
+        "risk": "write",
+        "est": "2–4 分钟",
+        "description": "对已通过机器质检的发布包执行真实上线（挂小红书创作者中心定时发布或立即公开发布），强制回读 noteId 与 schedule_post_time 并回写台账，收尾清零标签。",
+        "needs_confirm": True,
+    },
 ]
 
 CATALOG_BY_ID = {a["id"]: a for a in ATOMIC_CATALOG}
@@ -362,6 +372,21 @@ def _build_agent_instruction(spec: dict, params: dict) -> str:
             f"目标发布包目录：{params.get('package') or '请在 publish/ 下按规范新建目录'}\n"
             "严格按 SKILL.md 与 references/image-visual-rules.md 产出发布包并运行 check_publish_package.py --json 确认 ok:true，"
             "随后回写 dashboard/data/topics.json（package 与 stage='ready'）；**停在质检完成，严禁自动发布**。"
+        ),
+        "publish_package": (
+            f"【原子指令·发布包上线（{'挂平台定时' if params.get('publish_mode') != 'now' else '立即公开发布'}）】\n"
+            f"选题 ID：{params.get('topic_id') or '未绑定'}｜发布包：{params.get('package')}｜"
+            f"类型：{'视频 (video)' if params.get('kind') == 'video' else '图文 (image)'}｜"
+            f"标题：{params.get('title') or target_name}\n"
+            + (
+                f"目标定时时间：{params.get('scheduled_date')} {params.get('scheduled_time')}\n"
+                if params.get("publish_mode") != "now"
+                else "发布方式：立即公开发布\n"
+            )
+            + "严格按 SKILL.md 与 references/publish-runbook.md 执行（用户在工作台二次确认单条上线授权）：\n"
+            "1. 前置硬检：确认 check_publish_package.py ok:true，只读核对平台定时池/已发列表无同标题或同槽位重复；\n"
+            "2. 使用受控前缀 XHS-PUB-<YYYYMMDD-HHMMSS>-<seq> 上传成片 mp4 或正文卡片 PNG，按发布包 title.txt / body.txt 准确填写；\n"
+            "3. 提交后回读真实 noteId（定时模式同时回读 schedule_post_time），回写 dashboard/data/platform_schedules.jsonl 与 topics.json，收尾清零浏览器标签。"
         ),
     }
     base = prompts.get(aid, spec["description"])

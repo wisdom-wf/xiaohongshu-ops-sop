@@ -112,6 +112,7 @@
       scheduled: ["已挂定时", "info"],
       published: ["已发布", "ok"],
       published_unverified: ["已过点待核", "ok"],
+      ready: ["质检待上线", "ok"],
       to_produce: ["待生产", "warn"],
       planned: ["已排期", "purple"],
       queued: ["执行中", "brand"],
@@ -1383,6 +1384,188 @@
     }
   }
 
+  /* ===== 上线发布 / 挂平台定时弹窗逻辑 ===== */
+  function findRecommendedSlots(kind) {
+    const d = STATE.data;
+    if (!d || !d.schedule) return [];
+    const byDate = d.schedule.by_date || {};
+    const todayStr = d.meta.today;
+    const base = new Date(todayStr + "T00:00:00");
+    const defaultHm = kind === "video" ? "19:35" : "07:35";
+    const out = [];
+    for (let offset = 0; offset <= 9 && out.length < 5; offset++) {
+      const dtObj = new Date(base.getTime() + offset * 86400000);
+      const y = dtObj.getFullYear();
+      const m = String(dtObj.getMonth() + 1).padStart(2, "0");
+      const day = String(dtObj.getDate()).padStart(2, "0");
+      const dtStr = `${y}-${m}-${day}`;
+      const arr = (byDate[dtStr] || []).filter((x) => x.status === "scheduled" || x.status === "published" || x.status === "queued");
+      if (arr.length >= 2) continue;
+      if (arr.some((x) => x.kind === kind)) continue;
+      if (offset === 0) {
+        // 今日若未过窗口再推荐定时，否则推荐从明天/后天开始
+        const nowHm = d.meta.now_hm || "23:59";
+        if (nowHm >= defaultHm) continue;
+      }
+      out.push({ date: dtStr, time: defaultHm, existing: arr.length });
+    }
+    return out;
+  }
+
+  function updatePubModalSlotCheck() {
+    const alertEl = document.getElementById("pmSlotCheckAlert");
+    const fieldsEl = document.getElementById("pmScheduleFields");
+    if (!alertEl || !fieldsEl) return;
+    const modeRadio = document.querySelector('input[name="pmMode"]:checked');
+    const mode = modeRadio ? modeRadio.value : "schedule";
+    document.getElementById("pmModeSchedCard").classList.toggle("active", mode === "schedule");
+    document.getElementById("pmModeNowCard").classList.toggle("active", mode === "now");
+    fieldsEl.style.display = mode === "schedule" ? "block" : "none";
+
+    const d = STATE.data;
+    if (!d || !d.schedule) {
+      alertEl.style.display = "none";
+      return;
+    }
+    const pkg = document.getElementById("pmPackage").value.trim();
+    const targetDt = mode === "now" ? d.meta.today : document.getElementById("pmDate").value.trim();
+    const targetHm = document.getElementById("pmTime").value.trim();
+    if (!targetDt) {
+      alertEl.style.display = "none";
+      return;
+    }
+    const sameDay = ((d.schedule.by_date || {})[targetDt] || []).filter(
+      (x) => (x.status === "scheduled" || x.status === "published" || x.status === "queued") && (x.slug || "").replace(/^\/+/, "") !== pkg.replace(/^\/+/, "")
+    );
+    alertEl.style.display = "block";
+    if (sameDay.length >= 2) {
+      alertEl.style.background = "var(--danger-soft)";
+      alertEl.style.border = "1px solid var(--danger-border)";
+      alertEl.style.color = "var(--danger)";
+      alertEl.innerHTML = `⚠️ <strong>槽位冲突预警</strong>：${esc(targetDt)} 当天已有 <strong>${sameDay.length} 条</strong>排期（${sameDay.map((x) => esc(x.title)).join("、")}），已达每日最多 2 条硬上限！请点击上方推荐空闲槽位切换日期。`;
+    } else if (mode === "schedule" && sameDay.some((x) => x.time === targetHm)) {
+      alertEl.style.background = "var(--danger-soft)";
+      alertEl.style.border = "1px solid var(--danger-border)";
+      alertEl.style.color = "var(--danger)";
+      alertEl.innerHTML = `⚠️ <strong>同时间撞槽</strong>：${esc(targetDt)} ${esc(targetHm)} 已有定时笔记，请错开时间！`;
+    } else {
+      alertEl.style.background = "var(--ok-soft)";
+      alertEl.style.border = "1px solid var(--ok-border)";
+      alertEl.style.color = "var(--ok)";
+      alertEl.innerHTML = `✓ <strong>槽位可用</strong>：${esc(targetDt)} 当前已排 ${sameDay.length}/2 条${sameDay.length ? "（" + sameDay.map((x) => esc(x.kind === "video" ? "视频" : "图文") + " " + esc(x.time)).join("、") + "）" : "（全天无占用）"}，可安全上线。`;
+    }
+  }
+
+  function openPublishModal(opts) {
+    const pkg = (opts.package || "").trim();
+    if (!pkg) {
+      return toast("该选题尚未绑定发布包目录，请先制作或绑定 publish/<slug>", "err");
+    }
+    const kind = opts.kind || "image";
+    const title = opts.title || pkg.replace(/^publish\//, "");
+    const topicId = opts.topic_id || "";
+    const recs = findRecommendedSlots(kind);
+
+    let initDate = opts.scheduled_date || "";
+    let initTime = opts.scheduled_time || (kind === "video" ? "19:35" : "07:35");
+    // 若未填日期，默认选第一个无冲突推荐日期
+    if (!initDate && recs.length) {
+      initDate = recs[0].date;
+      initTime = recs[0].time;
+    }
+
+    document.getElementById("pmTopicId").value = topicId;
+    document.getElementById("pmPackage").value = pkg;
+    document.getElementById("pmKind").value = kind;
+    document.getElementById("pmTitle").value = title;
+    document.getElementById("pmDate").value = initDate;
+    document.getElementById("pmTime").value = initTime;
+    const schedRadio = document.querySelector('input[name="pmMode"][value="schedule"]');
+    if (schedRadio) schedRadio.checked = true;
+
+    document.getElementById("pmSummaryBox").innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong>${esc(title)}</strong>
+        <span class="tag ${kind === "video" ? "purple" : "info"}">${kind === "video" ? "▶ 视频成片包" : "▤ 图文卡片包"}</span>
+      </div>
+      <div class="card-sub" style="margin-top:4px;font-family:var(--font-mono)">📦 ${esc(pkg)}${topicId ? ` · 选题 ${esc(topicId)}` : ""}</div>
+    `;
+
+    const slotsWrap = document.getElementById("pmSuggestedSlots");
+    slotsWrap.innerHTML = recs.length
+      ? recs
+          .map(
+            (s) =>
+              `<button type="button" class="btn btn-sm" data-pick-date="${esc(s.date)}" data-pick-time="${esc(s.time)}">${esc(s.date.slice(5))} ${esc(s.time)}（已排${s.existing}/2）</button>`
+          )
+          .join("")
+      : '<span class="card-sub">未来 9 天暂无默认推荐位，可手动指定日期</span>';
+
+    slotsWrap.querySelectorAll("[data-pick-date]").forEach((b) =>
+      b.addEventListener("click", () => {
+        document.getElementById("pmDate").value = b.getAttribute("data-pick-date");
+        document.getElementById("pmTime").value = b.getAttribute("data-pick-time");
+        updatePubModalSlotCheck();
+      })
+    );
+
+    updatePubModalSlotCheck();
+    document.getElementById("publishModalBackdrop").classList.add("open");
+  }
+
+  function closePublishModal() {
+    const el = document.getElementById("publishModalBackdrop");
+    if (el) el.classList.remove("open");
+  }
+
+  async function submitPublishModal(e) {
+    e.preventDefault();
+    const pkg = document.getElementById("pmPackage").value.trim();
+    const kind = document.getElementById("pmKind").value.trim() || "image";
+    const title = document.getElementById("pmTitle").value.trim();
+    const topicId = document.getElementById("pmTopicId").value.trim();
+    const modeRadio = document.querySelector('input[name="pmMode"]:checked');
+    const mode = modeRadio ? modeRadio.value : "schedule";
+    const scheduled_date = document.getElementById("pmDate").value.trim();
+    const scheduled_time = document.getElementById("pmTime").value.trim();
+
+    const btn = document.getElementById("btnConfirmPubModal");
+    btn.disabled = true;
+    btn.textContent = "校验门禁并下发中…";
+    try {
+      const res = await fetch("/api/studio/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic_id: topicId,
+          package: pkg,
+          kind,
+          title,
+          mode,
+          scheduled_date,
+          scheduled_time,
+        }),
+      });
+      const j = await res.json();
+      if (!j.ok) {
+        toast(j.error || "上线校验未通过", "err");
+        return;
+      }
+      closePublishModal();
+      closeDrawers();
+      toast(`已下发上线任务「${title.slice(0, 14)}」，每 3 秒自动刷新进度`, "ok");
+      schedulePolling(3000);
+      await loadWorkbench(true);
+      renderInboxDrawer();
+      openDrawer("inbox");
+    } catch (err) {
+      toast("上线请求失败：" + err.message, "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "🚀 确认上线执行";
+    }
+  }
+
   function renderStudio(root) {
     const cs = (STATE.data && STATE.data.content_studio) || {};
     const sum = cs.summary || {};
@@ -1447,6 +1630,8 @@
                 manual: "✎ 手工立题",
               };
               const isProducingLive = t.live_task && (t.live_task.status === "running" || t.live_task.status === "pending");
+              const liveLabel = isProducingLive && t.live_task.action_id === "publish_package" ? "上线执行中" : "制作中";
+              const canPublish = Boolean(t.package) && t.publish_status !== "published" && t.publish_status !== "scheduled";
               const tLen = (t.title || "").length;
               return `
                 <tr>
@@ -1471,7 +1656,7 @@
                   <td style="white-space:nowrap">
                     ${
                       isProducingLive
-                        ? `<span class="studio-producing-pill" data-open-inbox-live="1" title="${esc(t.live_task.last_step || "正在后台制作")}"><span class="live-dot"></span>制作中 · ${t.live_task.steps_count}步</span>`
+                        ? `<span class="studio-producing-pill" data-open-inbox-live="1" title="${esc(t.live_task.last_step || "正在后台执行")}"><span class="live-dot"></span>${liveLabel} · ${t.live_task.steps_count}步</span>`
                         : `<span class="tag ${stCls}">${stLabel}</span>`
                     }
                     ${t.live_task && !isProducingLive ? `<div class="card-sub" style="margin-top:3px">上次：${esc(t.live_task.status)}</div>` : ""}
@@ -1487,14 +1672,19 @@
                   <td style="white-space:nowrap">
                     <div class="studio-actions-cell">
                       ${
+                        canPublish
+                          ? `<button class="btn btn-sm btn-primary" data-publish-tid="${esc(t.id)}" title="质检通过后挂小红书定时或立即发布">📤 上线</button>`
+                          : ""
+                      }
+                      ${
                         t.stage !== "published"
-                          ? `<button class="btn btn-sm btn-primary" data-produce-tid="${esc(t.id)}" title="一键派发 AI 按 SOP 制作发布包并跑质检">🚀 制作</button>`
+                          ? `<button class="btn btn-sm ${canPublish ? "" : "btn-primary"}" data-produce-tid="${esc(t.id)}" title="一键派发 AI 按 SOP 制作发布包并跑质检">${t.package ? "↻ 重做" : "🚀 制作"}</button>`
                           : ""
                       }
                       ${
                         t.package
                           ? `<button class="btn btn-sm" data-check-tid="${esc(t.id)}" title="秒级本地直跑 check_publish_package 刷新质检状态">✓ 质检</button>
-                             <button class="btn btn-sm btn-ghost" data-pkg-open="${esc(t.package)}" title="右侧抽屉透视缩略图与 V01-V10">👁 透视</button>`
+                             <button class="btn btn-sm btn-ghost" data-pkg-open="${esc(t.id)}|${esc(t.package)}" title="右侧抽屉预览成片/缩略图并上线">👁 透视</button>`
                           : ""
                       }
                       <button class="btn btn-sm btn-ghost" data-edit-tid="${esc(t.id)}">✎ 编辑</button>
@@ -1800,6 +1990,21 @@
       root.querySelectorAll("[data-edit-tid]").forEach((b) =>
         b.addEventListener("click", () => openTopicModal(byId[b.getAttribute("data-edit-tid")]))
       );
+      root.querySelectorAll("[data-publish-tid]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const t = byId[b.getAttribute("data-publish-tid")];
+          if (t) {
+            openPublishModal({
+              topic_id: t.id,
+              package: t.package,
+              kind: t.kind,
+              title: t.title,
+              scheduled_date: t.scheduled_date,
+              scheduled_time: t.scheduled_time,
+            });
+          }
+        })
+      );
       root.querySelectorAll("[data-produce-tid]").forEach((b) =>
         b.addEventListener("click", () => {
           const t = byId[b.getAttribute("data-produce-tid")];
@@ -1813,7 +2018,11 @@
         })
       );
       root.querySelectorAll("[data-pkg-open]").forEach((b) =>
-        b.addEventListener("click", () => openPackageDrawer(b.getAttribute("data-pkg-open")))
+        b.addEventListener("click", () => {
+          const raw = b.getAttribute("data-pkg-open") || "";
+          const [tid, pkgPath] = raw.includes("|") ? raw.split("|", 2) : ["", raw];
+          openPackageDrawer(pkgPath, byId[tid] || null);
+        })
       );
       root.querySelectorAll("[data-open-inbox-live]").forEach((el) =>
         el.addEventListener("click", () => {
@@ -2271,7 +2480,16 @@
                 </td>
                 <td>${statusTag(it.status)}</td>
                 <td>${readyBadge}</td>
-                <td>${it.slug ? `<button class="btn btn-sm" data-inspect-pkg="${esc(it.slug)}" data-item-id="${esc(it.id)}">透视包</button>` : '<span class="card-sub">—</span>'}</td>
+                <td style="white-space:nowrap">
+                  <div style="display:flex;gap:5px">
+                    ${
+                      it.slug && it.status !== "published" && it.status !== "scheduled"
+                        ? `<button class="btn btn-sm btn-primary" data-sch-pub="${esc(it.id)}">📤 上线</button>`
+                        : ""
+                    }
+                    ${it.slug ? `<button class="btn btn-sm" data-inspect-pkg="${esc(it.slug)}" data-item-id="${esc(it.id)}">透视包</button>` : '<span class="card-sub">—</span>'}
+                  </div>
+                </td>
               </tr>
             `;
           })
@@ -2353,6 +2571,21 @@
       b.addEventListener("click", () => {
         const itemObj = sch.items.find((x) => x.id === b.getAttribute("data-item-id"));
         openPackageDrawer(b.getAttribute("data-inspect-pkg"), itemObj);
+      })
+    );
+    root.querySelectorAll("[data-sch-pub]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const it = sch.items.find((x) => x.id === b.getAttribute("data-sch-pub"));
+        if (it && it.slug) {
+          openPublishModal({
+            topic_id: it.topic_id || "",
+            package: it.slug,
+            kind: it.kind,
+            title: it.title,
+            scheduled_date: it.date,
+            scheduled_time: it.time,
+          });
+        }
       })
     );
   }
@@ -2667,11 +2900,32 @@
       const checks = vr.checks || {};
       const checkKeys = Object.keys(checks);
 
+      const lt = pkg.linked_topic || {};
+      const effPubStatus = lt.publish_status || (schedItem && schedItem.status) || "";
+      const alreadyLive = effPubStatus === "published" || effPubStatus === "scheduled";
+
+      const publishBar = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-subtle)">
+          <div>
+            <strong style="font-size:13px">${alreadyLive ? `当前状态：${esc(lt.publish_label || (effPubStatus === "published" ? "已发布" : "已挂平台定时"))}` : "上线操作台"}</strong>
+            <div class="card-sub">${alreadyLive ? (lt.note_id ? `noteId: ${esc(lt.note_id)}` : "已在排期队列") : "支持挂创作者中心定时发布或立即发出（自动过门禁与槽位校验）"}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-sm" id="btnDrawerRecheck">✓ 重跑质检</button>
+            ${
+              !alreadyLive
+                ? `<button class="btn btn-sm btn-primary" id="btnDrawerPublish">📤 上线发布 / 挂定时</button>`
+                : `<button class="btn btn-sm" id="btnDrawerPublish">↻ 重新挂期</button>`
+            }
+          </div>
+        </div>
+      `;
+
       const schedActions =
         schedItem && schedItem.legacy_id
           ? `
-          <div style="display:flex;gap:8px;flex-wrap:wrap;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-subtle)">
-            <button class="btn btn-sm btn-primary" id="btnSchedRun" data-lid="${esc(schedItem.legacy_id)}">▶ 立刻执行发布</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-subtle)">
+            <button class="btn btn-sm btn-primary" id="btnSchedRun" data-lid="${esc(schedItem.legacy_id)}">▶ 旧排期立刻执行</button>
             ${
               schedItem.raw_status === "cancelled"
                 ? `<button class="btn btn-sm" id="btnSchedRestore" data-lid="${esc(schedItem.legacy_id)}">↺ 恢复为待发</button>`
@@ -2679,6 +2933,14 @@
             }
           </div>
         `
+          : "";
+
+      const videoHtml =
+        pkg.videos && pkg.videos.length
+          ? `<div>
+              <div style="font-weight:700;font-size:13px;margin-bottom:8px">🎬 视频成片预览（${pkg.videos.map((v) => `${esc(v.name)} · ${v.size_mb}MB`).join(" / ")}）</div>
+              <video controls preload="metadata" src="${pkg.videos[0].url}" style="width:100%;max-height:440px;border-radius:10px;background:#0f172a;border:1px solid var(--border)"></video>
+            </div>`
           : "";
 
       document.getElementById("pkgDrawerTitle").textContent = pkg.title || slug;
@@ -2690,25 +2952,55 @@
           ${br.visual_decision ? `<span class="tag ${br.visual_decision === "pass" ? "ok" : "danger"}">视觉审核: ${esc(br.visual_decision)} (${br.visual_passed}/${br.visual_total})</span>` : ""}
           ${br.off_platform_hits && br.off_platform_hits.length ? `<span class="tag danger">命中站外词: ${esc(br.off_platform_hits.join(","))}</span>` : '<span class="tag ok">无站外渠道违禁词</span>'}
         </div>
+        ${publishBar}
         ${schedActions}
+        ${videoHtml}
         ${br.preview_270_url ? `<div><div style="font-weight:700;font-size:13px;margin-bottom:8px">270px 真实手机首图预览</div><div class="phone-preview-frame"><img src="${br.preview_270_url}" data-zoom="${br.preview_270_url}" style="cursor:zoom-in" /></div></div>` : ""}
         ${br.contact_sheet_url ? `<div><div style="font-weight:700;font-size:13px;margin-bottom:8px">整套联系表（点击放大）</div><img src="${br.contact_sheet_url}" data-zoom="${br.contact_sheet_url}" style="width:100%;border-radius:10px;border:1px solid var(--border);cursor:zoom-in" /></div>` : ""}
         ${pkg.cards && pkg.cards.length ? `<div><div style="font-weight:700;font-size:13px;margin-bottom:8px">全部卡片（${pkg.cards.length} 张）</div><div class="cards-strip">${pkg.cards.map((c) => `<img src="${c.url}" alt="${esc(c.name)}" data-zoom="${c.url}" />`).join("")}</div></div>` : ""}
         ${checkKeys.length ? `<div><div style="font-weight:700;font-size:13px;margin-bottom:8px">V01–V10 视觉审核明细</div><div class="vcheck-grid">${checkKeys.map((k) => `<div class="vcheck-pill ${checks[k] ? "ok" : "fail"}"><span>${esc(k)}</span><span>${checks[k] ? "✓" : "✗"}</span></div>`).join("")}</div></div>` : ""}
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <strong style="font-size:13px">标题与正文</strong>
+            <strong style="font-size:13px">标题与发布正文</strong>
             <div style="display:flex;gap:6px"><button class="btn btn-sm" id="btnCopyTitle">复制标题</button><button class="btn btn-sm" id="btnCopyBody">复制正文</button></div>
           </div>
           <div style="font-weight:700;margin-bottom:8px;padding:8px 10px;background:var(--brand-soft);border-radius:8px;border:1px solid var(--brand-border)">${esc(pkg.title)}</div>
           <pre class="copy-pre">${esc(pkg.body || "（无正文）")}</pre>
         </div>
-        ${pkg.sources ? `<div><div style="font-weight:700;font-size:13px;margin-bottom:6px">出处依据（sources.md）</div><pre class="copy-pre">${esc(pkg.sources)}</pre></div>` : ""}
+        ${pkg.voice_ledger ? `<div><div style="font-weight:700;font-size:13px;margin-bottom:6px">🎙️ 配音台账（配音铁律核验）</div><pre class="copy-pre">${esc(pkg.voice_ledger)}</pre></div>` : ""}
+        ${pkg.video_script ? `<div><div style="font-weight:700;font-size:13px;margin-bottom:6px">📝 口播逐字稿（video_body.txt）</div><pre class="copy-pre">${esc(pkg.video_script)}</pre></div>` : ""}
+        ${pkg.sources ? `<div><div style="font-weight:700;font-size:13px;margin-bottom:6px">📚 出处依据</div><pre class="copy-pre">${esc(pkg.sources)}</pre></div>` : ""}
       `;
 
       document.getElementById("btnCopyTitle").addEventListener("click", () => copyText(pkg.title, "标题"));
       document.getElementById("btnCopyBody").addEventListener("click", () => copyText(pkg.body, "正文"));
       document.querySelectorAll("#pkgDrawerBody [data-zoom]").forEach((img) => img.addEventListener("click", () => openLightbox(img.getAttribute("data-zoom"))));
+
+      const btnDrPub = document.getElementById("btnDrawerPublish");
+      if (btnDrPub) {
+        btnDrPub.addEventListener("click", () => {
+          openPublishModal({
+            topic_id: lt.id || (schedItem && (schedItem.topic_id || schedItem.id)) || "",
+            package: pkg.slug,
+            kind: pkg.kind,
+            title: pkg.title,
+            scheduled_date: lt.scheduled_date || (schedItem && schedItem.date) || "",
+            scheduled_time: lt.scheduled_time || (schedItem && schedItem.time) || "",
+          });
+        });
+      }
+      const btnDrChk = document.getElementById("btnDrawerRecheck");
+      if (btnDrChk) {
+        btnDrChk.addEventListener("click", async () => {
+          await triggerCheckTopic({
+            id: lt.id || "",
+            title: pkg.title || pkg.slug,
+            package: pkg.slug,
+            kind: pkg.kind,
+          });
+          setTimeout(() => openPackageDrawer(slug, schedItem), 1800);
+        });
+      }
 
       const bindSched = (btnId, endpoint, confirmMsg) => {
         const btn = document.getElementById(btnId);
@@ -2866,9 +3158,29 @@
     const tmBackdrop = document.getElementById("topicModalBackdrop");
     if (tmBackdrop) tmBackdrop.addEventListener("click", (e) => { if (e.target === tmBackdrop) closeTopicModal(); });
 
+    // 上线发布 / 挂定时弹窗事件
+    const pubForm = document.getElementById("publishModalForm");
+    if (pubForm) pubForm.addEventListener("submit", submitPublishModal);
+    const btnClosePm = document.getElementById("btnClosePubModal");
+    if (btnClosePm) btnClosePm.addEventListener("click", closePublishModal);
+    const btnCancelPm = document.getElementById("btnCancelPubModal");
+    if (btnCancelPm) btnCancelPm.addEventListener("click", closePublishModal);
+    const pmBackdrop = document.getElementById("publishModalBackdrop");
+    if (pmBackdrop) pmBackdrop.addEventListener("click", (e) => { if (e.target === pmBackdrop) closePublishModal(); });
+    document.querySelectorAll('input[name="pmMode"]').forEach((r) => r.addEventListener("change", updatePubModalSlotCheck));
+    const pmDate = document.getElementById("pmDate");
+    const pmTime = document.getElementById("pmTime");
+    if (pmDate) pmDate.addEventListener("change", updatePubModalSlotCheck);
+    if (pmTime) pmTime.addEventListener("change", updatePubModalSlotCheck);
+
     document.addEventListener("keydown", (e) => {
       const tag = (e.target && e.target.tagName) || "";
       if (e.key === "Escape") {
+        const pubOpen = document.getElementById("publishModalBackdrop") && document.getElementById("publishModalBackdrop").classList.contains("open");
+        if (pubOpen) {
+          closePublishModal();
+          return;
+        }
         const modalOpen = document.getElementById("topicModalBackdrop") && document.getElementById("topicModalBackdrop").classList.contains("open");
         if (modalOpen) {
           closeTopicModal();

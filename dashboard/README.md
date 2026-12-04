@@ -55,8 +55,8 @@ XHS_WORKSPACE=/path/to/your-xhs-workspace python3 dashboard/server.py --no-open
 | `1` | **涨粉驾驶舱** | `workbench.py` | 唯一北极星粉丝目标进度 + 近 7 日漏斗（曝光→浏览→赞藏→评论→访客→净涨粉）+ 三池待办卡 + 活跃/静默窗状态条 |
 | `2` | **每日时间线** | `timeline.py` | 从 **06:30** 开始的纵向双翼时间轴：左翼记录定时/手动动作与真实产出，右翼对照各时点新增粉丝/赞藏/留言/访客 |
 | `3` | **转粉目标池** | `conversion_pools.py` | 赞藏未关注池（双行为高意向优先）、留言区人员池（2h SLA 回复→回访）、双池外联接触池（24h 关注回扫），逐人推进转粉 |
-| `4` | **原子指令台** | `atomic_actions.py` | 18 项原子动作目录（本地直跑秒出结果 + AI 代理写操作二次确认）+ 右侧 3 秒轮询实时执行监视器 |
-| `5` | **内容生成** | `content_studio.py` | AI 脑暴 / 结构化立题 + 6 维检索选题库 + 双池同行爆款与评论区痛点参考 + 一键制作、秒级质检与发布状态联动 |
+| `4` | **原子指令台** | `atomic_actions.py` | 19 项原子动作目录（本地直跑秒出结果 + AI 代理写操作二次确认）+ 右侧 3 秒轮询实时执行监视器 |
+| `5` | **内容生成** | `content_studio.py` | AI 脑暴 / 结构化立题 + 6 维检索选题库 + 双池同行爆款与评论区痛点参考 + 一键制作、秒级质检与一键上线发布/挂定时 |
 | `6` | **发布排期** | `workbench.py` / `schedule.py` | 内容支柱实际 vs 目标配比条 + 月历/列表双视图 + 发布包右侧透视抽屉（270px 首图、联系表、V01–V10） |
 | `7` | **数据分析** | `workbench.py` / `collect.py` | 21 天粉丝/访客/赞藏目标曲线 + 近 7 日转化漏斗 + 周复盘 Markdown 直读 + 14 维诊断矩阵（缺失标「未取到」） |
 | `8` | **内容库** | `workbench.py` | 历史笔记多维指标排序（观看/CTR/赞/藏/评/涨粉）与分层筛选 |
@@ -102,7 +102,7 @@ flowchart LR
 | `/api/timeline` | `?date=YYYY-MM-DD` | 指定日期从 `06:30` 起的纵向双翼时间线 |
 | `/api/studio` | — | 内容生成板块全量数据（选题库、质检联动、双池同行爆款参考、评论区痛点、近期任务） |
 | `/api/package` | `?slug=publish/xxx` | 发布包详情（标题、正文、卡片图列表、270px、联系表、`visual-review.json`） |
-| `/api/media/<rel>` | — | 安全读取 `publish/` 下的图片资源（限制扩展名与路径穿越保护） |
+| `/api/media/<rel>` | — | 安全读取 `publish/` 下的图片与 `.mp4` 视频资源（支持 HTTP `Range` 流式拖动预览） |
 | `/api/board` | — | 兼容旧版看板数据聚合接口 |
 | `/api/inbox` | — | 当前所有指令队列、步骤时间线与执行结果 |
 
@@ -116,7 +116,8 @@ flowchart LR
 | `/api/studio/brainstorm` | `source_mode, kind, pillar, keyword` | 派发 AI 脑暴任务（产出 3–5 题自动写入 `topics.json`） |
 | `/api/studio/produce` | `topic_id, title, kind, pillar, scene, promise, hook, package` | 从选题库一键发起制作，自动置为 `producing` |
 | `/api/studio/check` | `topic_id, package, kind` | 2 秒本地直跑 `check_publish_package.py --json` 并回写质检结果 |
-| `/api/atomic/run` | `action_id, params` | 派发任意原子指令（`ATOMIC_CATALOG` 18 项之一） |
+| `/api/studio/publish` | `topic_id, package, kind, title, mode, scheduled_date, scheduled_time` | 同步过硬门质检与单日 2 条槽位防撞校验后，派发 `publish_package` 上线/挂平台定时 |
+| `/api/atomic/run` | `action_id, params` | 派发任意原子指令（`ATOMIC_CATALOG` 19 项之一） |
 | `/api/pools/stage` | `pool, member_key, stage, note` | 推进三池成员转粉阶段（`pending/replied/contacted/followed/converted/ignored`） |
 | `/api/pools/add` | `pool, name, user_id, signal, note` | 手工补录未关注赞藏/留言线索入池 |
 | `/api/inbox` | `text, tag, priority` | 下发自由文本指令到 AI 执行器 |

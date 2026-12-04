@@ -213,7 +213,7 @@ def update_topic(topic_id: str, patch: dict) -> dict:
         "title", "alt_title", "kind", "pillar", "scene", "audience",
         "hook", "promise", "source_type", "source_ref", "source_url",
         "stage", "priority", "scheduled_date", "scheduled_time",
-        "package", "note", "active_task_id",
+        "package", "note", "active_task_id", "note_id", "publish_queued",
     }
     clean = {}
     for k, v in (patch or {}).items():
@@ -664,7 +664,7 @@ def build_content_studio(cfg: dict | None = None) -> dict:
     studio_tasks: list[dict] = []
     for it in reversed(inbox_items):
         aid = it.get("action_id") or ""
-        if aid in ("produce_topic", "brainstorm_topics", "check_topic_package"):
+        if aid in ("produce_topic", "brainstorm_topics", "check_topic_package", "publish_package"):
             studio_tasks.append({
                 "id": it.get("id"),
                 "at": (it.get("at") or "")[:16].replace("T", " "),
@@ -676,7 +676,7 @@ def build_content_studio(cfg: dict | None = None) -> dict:
                 "result": (it.get("result") or "")[:400],
                 "topic_id": it.get("topic_id") or it.get("target_uid") or "",
             })
-        tid_ref = it.get("topic_id") or (it.get("target_uid") if aid in ("produce_topic", "check_topic_package") else "")
+        tid_ref = it.get("topic_id") or (it.get("target_uid") if aid in ("produce_topic", "check_topic_package", "publish_package") else "")
         if tid_ref and tid_ref not in active_tasks_by_topic:
             active_tasks_by_topic[tid_ref] = {
                 "task_id": it.get("id"),

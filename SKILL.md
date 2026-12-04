@@ -2,7 +2,7 @@
 name: xiaohongshu-ops-sop
 description: "小红书账号运营全流程 SOP：选题、标题与封面、图文/视频生产与质检、发布排期、14 维数据复盘、评论区服务、双池外联互动、付费生成预算门禁。Use when the user asks to 运营小红书、做选题/标题/封面、写笔记文案、图文卡片质检、发布/排期、分析账号数据/复盘、回复评论/私信、做同主题或爆款帖外联互动，或把小红书运营做成可审计的自动化闭环。Do not use for unrelated generic social-media advice."
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
 ---
 
 # 小红书运营 SOP（Xiaohongshu Ops SOP）
