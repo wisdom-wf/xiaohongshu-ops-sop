@@ -7,10 +7,11 @@
     timeline: { title: "每日时间线", key: "2" },
     pools: { title: "转粉目标池", key: "3" },
     atomic: { title: "原子指令台", key: "4" },
-    schedule: { title: "发布排期", key: "5" },
-    analytics: { title: "数据分析", key: "6" },
-    content: { title: "内容库", key: "7" },
-    system: { title: "执行与系统", key: "8" },
+    studio: { title: "内容生成", key: "5" },
+    schedule: { title: "发布排期", key: "6" },
+    analytics: { title: "数据分析", key: "7" },
+    content: { title: "内容库", key: "8" },
+    system: { title: "执行与系统", key: "9" },
   };
 
   const STATE = {
@@ -27,8 +28,21 @@
     poolSearch: "",
     showAddLead: false,
     // 原子指令台状态
-    atomicPoolFilter: "all", // all | growth | liker | commenter | outreach | publish
+    atomicPoolFilter: "all", // all | growth | liker | commenter | outreach | publish | studio
     execFilter: "all", // all | running | done | failed
+    // 内容生成板块（Content Studio）状态
+    studioView: "topics",       // topics | brainstorm | peers | comments
+    studioSearch: "",
+    studioKind: "all",          // all | image | video
+    studioPillar: "all",        // all | <pillar>
+    studioStage: "active",      // active | all | idea | approved | producing | ready | scheduled | published | archived
+    studioQc: "all",            // all | pass | warn_fail | none
+    studioSched: "all",         // all | scheduled | unscheduled
+    peerFilter: "all",          // all | viral | same_topic | queue
+    peerSearch: "",
+    bsMode: "comments",         // comments | viral | pillar | custom
+    bsKind: "图文+视频混合",
+    bsPillar: "",
     // 其他工作区状态
     overviewMetric: "fans",
     analyticsMetric: "fans",
@@ -330,6 +344,15 @@
     const bAtom = document.getElementById("badgeAtomic");
     bAtom.textContent = running > 0 ? `${running} 运行` : `${(d.atomic_catalog || []).length} 动作`;
     bAtom.className = "nav-badge " + (running > 0 ? "warn" : "");
+
+    const cs = d.content_studio || {};
+    const bStu = document.getElementById("badgeStudio");
+    if (bStu && cs.summary) {
+      const prod = cs.summary.producing || 0;
+      const pend = (cs.summary.approved || 0) + (cs.summary.idea || 0);
+      bStu.textContent = prod > 0 ? `${prod} 制作中` : `${pend} 待产`;
+      bStu.className = "nav-badge " + (prod > 0 ? "warn" : "");
+    }
 
     const bSch = document.getElementById("badgeSchedule");
     const cfl = d.schedule.counts.conflicts;
@@ -1052,7 +1075,7 @@
   function renderAtomic(root) {
     const d = STATE.data;
     const catalog = d.atomic_catalog || [];
-    const poolNames = { all: "全部动作", growth: "涨粉总盘", liker: "赞藏池", commenter: "留言池", outreach: "外联池", publish: "发布与盘前" };
+    const poolNames = { all: "全部动作", growth: "涨粉总盘", liker: "赞藏池", commenter: "留言池", outreach: "外联池", publish: "发布与盘前", studio: "内容生成" };
     const filteredCat = STATE.atomicPoolFilter === "all" ? catalog : catalog.filter((a) => a.pool === STATE.atomicPoolFilter);
 
     let execItems = (d.inbox && d.inbox.items) || [];
@@ -1159,6 +1182,722 @@
       openDrawer("inbox");
     });
     bindMonitorButtons(document.getElementById("atomicExecList"));
+  }
+
+  /* ===== TAB: 内容生成板块（脑暴 / 多维选题库 / 同行爆款参考 / 一键制作与质检） ===== */
+  const TOPIC_STAGE_META = {
+    idea: ["灵感待评", ""],
+    approved: ["待制作", "info"],
+    producing: ["制作中", "warn"],
+    ready: ["质检待发", "ok"],
+    scheduled: ["已挂定时", "purple"],
+    published: ["已发布", "ok"],
+    archived: ["已搁置", ""],
+  };
+
+  function openTopicModal(topic = null, modeTitle = null) {
+    const cs = (STATE.data && STATE.data.content_studio) || {};
+    const facets = cs.facets || {};
+    const pList = document.getElementById("tmPillarList");
+    if (pList) pList.innerHTML = (facets.pillars || []).map((p) => `<option value="${esc(p)}"></option>`).join("");
+    const pkgList = document.getElementById("tmPkgList");
+    if (pkgList) pkgList.innerHTML = (facets.available_packages || []).map((p) => `<option value="${esc(p)}"></option>`).join("");
+
+    const t = topic || {};
+    const isEdit = Boolean(t.id);
+    document.getElementById("topicModalTitle").textContent = modeTitle || (isEdit ? "编辑选题 & 绑定排期/发布包" : "新建选题入库");
+    document.getElementById("topicModalSub").textContent = isEdit
+      ? `选题 ID: ${t.id} · 修改后立即生效并自动重新探测质检与发布状态`
+      : "支持多维场景标注、排期与发布包绑定，入库后可一键开始制作";
+
+    document.getElementById("tmId").value = t.id || "";
+    document.getElementById("tmSourceType").value = t.source_type || "manual";
+    document.getElementById("tmSourceUrl").value = t.source_url || "";
+    document.getElementById("tmTitle").value = t.title || "";
+    document.getElementById("tmKind").value = t.kind || "image";
+    document.getElementById("tmPillar").value = t.pillar && t.pillar !== "未分类" ? t.pillar : "";
+    document.getElementById("tmScene").value = t.scene || "";
+    document.getElementById("tmStage").value = t.stage || "approved";
+    document.getElementById("tmSchedDate").value = t.scheduled_date || "";
+    document.getElementById("tmSchedTime").value = t.scheduled_time || "";
+    document.getElementById("tmPriority").value = t.priority || "normal";
+    document.getElementById("tmPromise").value = t.promise || "";
+    document.getElementById("tmHook").value = t.hook || "";
+    document.getElementById("tmPackage").value = t.package || "";
+    document.getElementById("tmSourceRef").value = t.source_ref || "";
+    document.getElementById("tmNote").value = t.note || "";
+
+    const delBtn = document.getElementById("btnDeleteTopic");
+    if (delBtn) delBtn.style.display = isEdit ? "inline-flex" : "none";
+    updateTmTitleCount();
+    document.getElementById("topicModalBackdrop").classList.add("open");
+    setTimeout(() => document.getElementById("tmTitle").focus(), 40);
+  }
+
+  function closeTopicModal() {
+    const bd = document.getElementById("topicModalBackdrop");
+    if (bd) bd.classList.remove("open");
+  }
+
+  function updateTmTitleCount() {
+    const inp = document.getElementById("tmTitle");
+    const cnt = document.getElementById("tmTitleCount");
+    if (!inp || !cnt) return;
+    const len = inp.value.trim().length;
+    cnt.textContent = `${len}/20 字`;
+    cnt.style.color = len > 20 ? "var(--danger)" : len >= 8 ? "var(--ok)" : "var(--text-3)";
+  }
+
+  async function saveTopicModal(e) {
+    e.preventDefault();
+    const id = document.getElementById("tmId").value.trim();
+    const payload = {
+      title: document.getElementById("tmTitle").value.trim(),
+      kind: document.getElementById("tmKind").value,
+      pillar: document.getElementById("tmPillar").value.trim(),
+      scene: document.getElementById("tmScene").value.trim(),
+      stage: document.getElementById("tmStage").value,
+      scheduled_date: document.getElementById("tmSchedDate").value.trim(),
+      scheduled_time: document.getElementById("tmSchedTime").value.trim(),
+      priority: document.getElementById("tmPriority").value,
+      promise: document.getElementById("tmPromise").value.trim(),
+      hook: document.getElementById("tmHook").value.trim(),
+      package: document.getElementById("tmPackage").value.trim(),
+      source_type: document.getElementById("tmSourceType").value.trim() || "manual",
+      source_ref: document.getElementById("tmSourceRef").value.trim(),
+      source_url: document.getElementById("tmSourceUrl").value.trim(),
+      note: document.getElementById("tmNote").value.trim(),
+    };
+    if (!payload.title) return toast("请输入选题标题", "err");
+    try {
+      const url = id ? "/api/studio/topics/update" : "/api/studio/topics";
+      const body = id ? { id, patch: payload } : payload;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || "保存失败");
+      closeTopicModal();
+      toast(id ? "选题已更新并刷新状态" : "新选题已入选题库", "ok");
+      STATE.studioView = "topics";
+      await loadWorkbench(true);
+    } catch (err) {
+      toast("保存失败：" + err.message, "err");
+    }
+  }
+
+  async function deleteTopicFromModal() {
+    const id = document.getElementById("tmId").value.trim();
+    if (!id) return;
+    if (!window.confirm("确认归档/删除这条选题吗？（不会删除磁盘上的发布包文件）")) return;
+    try {
+      const res = await fetch("/api/studio/topics/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || "操作失败");
+      closeTopicModal();
+      toast(j.action === "deleted" ? "已删除选题" : "已归档到已搁置", "ok");
+      await loadWorkbench(true);
+    } catch (err) {
+      toast("操作失败：" + err.message, "err");
+    }
+  }
+
+  async function triggerProduceTopic(topic) {
+    const kindCn = topic.kind === "video" ? "口播视频（小米 MiMo TTS + 零成本先行）" : "图文卡片（含 270px 预览 + 联系表 + V01-V10 质检）";
+    const ok = window.confirm(
+      `确认一键开始制作这条选题？\n\n标题：${topic.title}\n类型：${kindCn}\n\nAI 代理将严格按 xiaohongshu-ops 规则生成发布包并跑完质检，停在待发布状态，绝不自动发布。`
+    );
+    if (!ok) return;
+    try {
+      const res = await fetch("/api/studio/produce", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic_id: topic.id,
+          title: topic.title,
+          kind: topic.kind,
+          pillar: topic.pillar,
+          scene: topic.scene,
+          promise: topic.promise || "",
+          hook: topic.hook || "",
+          source_ref: topic.source_ref || "",
+          package: topic.package || "",
+          note: topic.note || "",
+        }),
+      });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || "派发失败");
+      toast(`已启动制作「${topic.title.slice(0, 16)}」，每 3 秒自动更新进度`, "ok");
+      schedulePolling(3000);
+      await loadWorkbench(true);
+    } catch (err) {
+      toast("启动制作失败：" + err.message, "err");
+    }
+  }
+
+  async function triggerCheckTopic(topic) {
+    if (!topic.package) {
+      return toast("该选题尚未绑定发布包目录，请先点「编辑」绑定 publish/<slug>", "err");
+    }
+    try {
+      const res = await fetch("/api/studio/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic_id: topic.id,
+          title: topic.title,
+          package: topic.package,
+          kind: topic.kind,
+        }),
+      });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || "质检启动失败");
+      toast("正在本地直跑 check_publish_package 质检…", "ok");
+      schedulePolling(3000);
+      setTimeout(() => loadWorkbench(true), 1600);
+    } catch (err) {
+      toast("质检失败：" + err.message, "err");
+    }
+  }
+
+  async function triggerBrainstorm(sourceMode, kind, pillar, keyword) {
+    try {
+      const res = await fetch("/api/studio/brainstorm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source_mode: sourceMode, kind, pillar, keyword }),
+      });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || "脑暴派发失败");
+      toast("AI 脑暴任务已启动，新选题将自动写入选题库（3秒轮询）", "ok");
+      schedulePolling(3000);
+      await loadWorkbench(true);
+    } catch (err) {
+      toast("脑暴启动失败：" + err.message, "err");
+    }
+  }
+
+  function renderStudio(root) {
+    const cs = (STATE.data && STATE.data.content_studio) || {};
+    const sum = cs.summary || {};
+    const facets = cs.facets || {};
+    const allTopics = cs.topics || [];
+    const peerObj = cs.peer_references || { items: [] };
+    const commentInsights = cs.comment_insights || [];
+    const recentTasks = cs.recent_tasks || [];
+
+    // ---- 多维度过滤选题库 ----
+    const q = (STATE.studioSearch || "").trim().toLowerCase();
+    const filteredTopics = allTopics.filter((t) => {
+      if (STATE.studioKind !== "all" && t.kind !== STATE.studioKind) return false;
+      if (STATE.studioPillar !== "all" && t.pillar !== STATE.studioPillar) return false;
+      if (STATE.studioStage === "active") {
+        if (t.stage === "published" || t.stage === "archived") return false;
+      } else if (STATE.studioStage !== "all" && t.stage !== STATE.studioStage) {
+        return false;
+      }
+      if (STATE.studioQc === "pass" && (t.qc || {}).qc_status !== "pass") return false;
+      if (STATE.studioQc === "warn_fail" && !["warn", "fail"].includes((t.qc || {}).qc_status)) return false;
+      if (STATE.studioQc === "none" && (t.qc || {}).qc_status !== "none") return false;
+      if (STATE.studioSched === "scheduled" && !t.scheduled_date) return false;
+      if (STATE.studioSched === "unscheduled" && t.scheduled_date) return false;
+      if (q) {
+        const hay = `${t.title || ""} ${t.alt_title || ""} ${t.pillar || ""} ${t.scene || ""} ${t.hook || ""} ${t.promise || ""} ${t.package || ""} ${t.source_ref || ""} ${t.note || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    // ---- 过滤同行爆款参考 ----
+    const pq = (STATE.peerSearch || "").trim().toLowerCase();
+    const filteredPeers = (peerObj.items || []).filter((p) => {
+      if (STATE.peerFilter === "viral" && p.kind !== "viral") return false;
+      if (STATE.peerFilter === "same_topic" && p.kind !== "same_topic") return false;
+      if (STATE.peerFilter === "queue" && p.source !== "outreach_queue") return false;
+      if (pq) {
+        const hay = `${p.title || ""} ${p.author || ""} ${p.our_comment || ""}`.toLowerCase();
+        if (!hay.includes(pq)) return false;
+      }
+      return true;
+    });
+
+    // ---- 主视图内容 ----
+    let bodyHtml = "";
+
+    if (STATE.studioView === "topics") {
+      const rowsHtml = filteredTopics.length
+        ? filteredTopics
+            .map((t) => {
+              const [stLabel, stCls] = TOPIC_STAGE_META[t.stage] || [t.stage, ""];
+              const qc = t.qc || {};
+              const qcCls = qc.qc_status === "pass" ? "ok" : qc.qc_status === "fail" ? "danger" : qc.qc_status === "warn" ? "warn" : "";
+              const pubCls = t.publish_status === "published" ? "ok" : t.publish_status === "scheduled" ? "purple" : t.publish_status === "planned" ? "info" : "";
+              const srcMap = {
+                comment_insight: "💬 评论痛点",
+                peer_viral: "🔥 同行爆款",
+                plan_doc: "📄 策划文档",
+                schedule: "📅 排期同步",
+                ai_brainstorm: "✨ AI脑暴",
+                manual: "✎ 手工立题",
+              };
+              const isProducingLive = t.live_task && (t.live_task.status === "running" || t.live_task.status === "pending");
+              const tLen = (t.title || "").length;
+              return `
+                <tr>
+                  <td style="min-width:260px;max-width:360px">
+                    <div class="studio-topic-title">
+                      ${t.priority === "high" ? '<span class="tag danger" style="margin-right:4px">高优</span>' : ""}
+                      ${esc(t.title)}
+                      <span class="card-sub" style="margin-left:4px;font-weight:400">${tLen}字</span>
+                    </div>
+                    ${t.promise ? `<div class="studio-topic-sub">首图承诺：${esc(t.promise)}</div>` : t.hook ? `<div class="studio-topic-sub">${esc(t.hook)}</div>` : ""}
+                    <div class="studio-meta-row">
+                      <span class="tag">${srcMap[t.source_type] || esc(t.source_type || "选题")}</span>
+                      ${t.source_ref ? `<span class="card-sub">${esc(t.source_ref)}</span>` : ""}
+                      ${t.package ? `<span class="card-sub" style="font-family:var(--font-mono)">📦 ${esc(t.package.replace(/^publish\//, ""))}</span>` : ""}
+                    </div>
+                  </td>
+                  <td style="white-space:nowrap">
+                    <span class="tag ${t.kind === "video" ? "purple" : "info"}">${t.kind === "video" ? "▶ 视频" : "▤ 图文"}</span>
+                    <div style="margin-top:4px"><span class="tag">${esc(t.pillar)}</span></div>
+                    ${t.scene && t.scene !== t.pillar ? `<div class="card-sub" style="margin-top:2px;max-width:120px;overflow:hidden;text-overflow:ellipsis" title="${esc(t.scene)}">${esc(t.scene)}</div>` : ""}
+                  </td>
+                  <td style="white-space:nowrap">
+                    ${
+                      isProducingLive
+                        ? `<span class="studio-producing-pill" data-open-inbox-live="1" title="${esc(t.live_task.last_step || "正在后台制作")}"><span class="live-dot"></span>制作中 · ${t.live_task.steps_count}步</span>`
+                        : `<span class="tag ${stCls}">${stLabel}</span>`
+                    }
+                    ${t.live_task && !isProducingLive ? `<div class="card-sub" style="margin-top:3px">上次：${esc(t.live_task.status)}</div>` : ""}
+                  </td>
+                  <td style="min-width:130px">
+                    <span class="tag ${qcCls}" title="${esc(qc.qc_detail || "")}">${esc(qc.qc_label || "未建包")}</span>
+                    <div class="card-sub" style="margin-top:3px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(qc.qc_detail || "")}">${esc(qc.qc_detail || "—")}</div>
+                  </td>
+                  <td style="white-space:nowrap">
+                    <span class="tag ${pubCls}">${esc(t.publish_label || "未排期")}</span>
+                    ${t.note_id ? `<div class="card-sub" style="margin-top:3px;font-family:var(--font-mono)">${esc(t.note_id.slice(0, 10))}…</div>` : ""}
+                  </td>
+                  <td style="white-space:nowrap">
+                    <div class="studio-actions-cell">
+                      ${
+                        t.stage !== "published"
+                          ? `<button class="btn btn-sm btn-primary" data-produce-tid="${esc(t.id)}" title="一键派发 AI 按 SOP 制作发布包并跑质检">🚀 制作</button>`
+                          : ""
+                      }
+                      ${
+                        t.package
+                          ? `<button class="btn btn-sm" data-check-tid="${esc(t.id)}" title="秒级本地直跑 check_publish_package 刷新质检状态">✓ 质检</button>
+                             <button class="btn btn-sm btn-ghost" data-pkg-open="${esc(t.package)}" title="右侧抽屉透视缩略图与 V01-V10">👁 透视</button>`
+                          : ""
+                      }
+                      <button class="btn btn-sm btn-ghost" data-edit-tid="${esc(t.id)}">✎ 编辑</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            })
+            .join("")
+        : `<tr><td colspan="6"><div class="empty-state">当前筛选条件下没有匹配的选题，可放宽筛选或点击右上角「✨ AI 脑暴」/「＋ 新建选题」</div></td></tr>`;
+
+      bodyHtml = `
+        <div class="studio-filter-bar">
+          <input class="input studio-search" id="studioSearchInp" value="${esc(STATE.studioSearch)}" placeholder="搜标题 / 承诺句 / 场景 / 发布包 / 来源…" />
+          <select class="input studio-select" id="studioKindSel" title="按笔记类型筛选">
+            <option value="all" ${STATE.studioKind === "all" ? "selected" : ""}>全部类型 (${sum.total || 0})</option>
+            <option value="image" ${STATE.studioKind === "image" ? "selected" : ""}>图文卡片 (${sum.image_count || 0})</option>
+            <option value="video" ${STATE.studioKind === "video" ? "selected" : ""}>口播视频 (${sum.video_count || 0})</option>
+          </select>
+          <select class="input studio-select" id="studioPillarSel" title="按笔记场景/支柱筛选">
+            <option value="all" ${STATE.studioPillar === "all" ? "selected" : ""}>全部支柱/场景</option>
+            ${(facets.pillars || []).map((p) => `<option value="${esc(p)}" ${STATE.studioPillar === p ? "selected" : ""}>${esc(p)}</option>`).join("")}
+          </select>
+          <select class="input studio-select" id="studioStageSel" title="按制作/发布状态筛选">
+            <option value="active" ${STATE.studioStage === "active" ? "selected" : ""}>进行中 & 待产 (${(sum.idea || 0) + (sum.approved || 0) + (sum.producing || 0) + (sum.ready || 0) + (sum.scheduled || 0)})</option>
+            <option value="all" ${STATE.studioStage === "all" ? "selected" : ""}>全部状态 (${sum.total || 0})</option>
+            <option value="idea" ${STATE.studioStage === "idea" ? "selected" : ""}>灵感待评 (${sum.idea || 0})</option>
+            <option value="approved" ${STATE.studioStage === "approved" ? "selected" : ""}>已立项待产 (${sum.approved || 0})</option>
+            <option value="producing" ${STATE.studioStage === "producing" ? "selected" : ""}>制作中 (${sum.producing || 0})</option>
+            <option value="ready" ${STATE.studioStage === "ready" ? "selected" : ""}>质检通过待发 (${sum.ready || 0})</option>
+            <option value="scheduled" ${STATE.studioStage === "scheduled" ? "selected" : ""}>已挂定时 (${sum.scheduled || 0})</option>
+            <option value="published" ${STATE.studioStage === "published" ? "selected" : ""}>已发布 (${sum.published || 0})</option>
+            <option value="archived" ${STATE.studioStage === "archived" ? "selected" : ""}>已搁置 (${sum.archived || 0})</option>
+          </select>
+          <select class="input studio-select" id="studioQcSel" title="按质检状态筛选">
+            <option value="all" ${STATE.studioQc === "all" ? "selected" : ""}>全部质检态</option>
+            <option value="pass" ${STATE.studioQc === "pass" ? "selected" : ""}>质检通过 (${sum.qc_pass || 0})</option>
+            <option value="warn_fail" ${STATE.studioQc === "warn_fail" ? "selected" : ""}>待补 / 未过 (${sum.qc_warn_or_fail || 0})</option>
+            <option value="none" ${STATE.studioQc === "none" ? "selected" : ""}>未建包</option>
+          </select>
+          <select class="input studio-select" id="studioSchedSel" title="按排期状态筛选">
+            <option value="all" ${STATE.studioSched === "all" ? "selected" : ""}>全部排期</option>
+            <option value="scheduled" ${STATE.studioSched === "scheduled" ? "selected" : ""}>已排期</option>
+            <option value="unscheduled" ${STATE.studioSched === "unscheduled" ? "selected" : ""}>未排期 (${sum.unscheduled || 0})</option>
+          </select>
+          <span class="card-sub" style="margin-left:auto">命中 <strong>${filteredTopics.length}</strong> 条</span>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>选题标题 / 承诺句 / 来源</th>
+                  <th>类型与场景</th>
+                  <th>制作阶段</th>
+                  <th>实时质检状态</th>
+                  <th>排期与发布状态</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } else if (STATE.studioView === "brainstorm") {
+      const modes = [
+        { id: "comments", title: "💬 从评论区高频提问脑暴", desc: `基于近 48h 与历史 ${commentInsights.length} 条真实读者提问，切出高共鸣刚需题` },
+        { id: "viral", title: "🔥 从同行爆款反推同题", desc: `拆解双池外联抓到的 ${peerObj.viral_count || 0} 条高赞爆款机制，借壳换己方支柱` },
+        { id: "pillar", title: "⚖️ 补齐内容支柱排期缺口", desc: "对照 xiaohongshu-ops.yaml 支柱配比，定向补缺口题材" },
+        { id: "custom", title: "🎯 按关键词/热点定向脑暴", desc: "输入任意场景、政策词或人群痛点，一次生成 3–5 个 S/A/B 选题" },
+      ];
+      bodyHtml = `
+        <div class="brainstorm-grid">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">✨ AI 一键脑暴新选题（自动写回选题库）</h2>
+                <div class="card-sub">按 xiaohongshu-ops S/A/B 标题公式与数字独立兑现规则生成，纯策划不发布</div>
+              </div>
+            </div>
+            <div class="brainstorm-mode-grid">
+              ${modes
+                .map(
+                  (m) => `
+                <button type="button" class="bs-mode-card ${STATE.bsMode === m.id ? "active" : ""}" data-bs-mode="${m.id}">
+                  <div class="bs-mode-title">${m.title}</div>
+                  <div class="bs-mode-desc">${m.desc}</div>
+                </button>`
+                )
+                .join("")}
+            </div>
+            <div class="form-grid-2" style="margin-bottom:10px">
+              <div>
+                <label class="form-label">目标笔记类型</label>
+                <select class="input" id="bsKindSel">
+                  <option value="图文+视频混合" ${STATE.bsKind === "图文+视频混合" ? "selected" : ""}>图文 + 视频混合</option>
+                  <option value="图文卡片" ${STATE.bsKind === "图文卡片" ? "selected" : ""}>纯图文卡片（6–8卡）</option>
+                  <option value="口播视频" ${STATE.bsKind === "口播视频" ? "selected" : ""}>纯口播视频（45–60秒）</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">聚焦内容支柱（可选）</label>
+                <select class="input" id="bsPillarSel">
+                  <option value="">不限（按当前缺口自动平衡）</option>
+                  ${(facets.pillars || []).map((p) => `<option value="${esc(p)}" ${STATE.bsPillar === p ? "selected" : ""}>${esc(p)}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            <div class="form-row" style="margin-bottom:12px">
+              <label class="form-label">补充关键词 / 指定人群或政策场景（可选）</label>
+              <input class="input" id="bsKeywordInp" placeholder="如：4050社保补贴、灵活用工医保断缴、年底家庭省钱清单…" />
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+              <span class="card-sub">输出将自动入库为「灵感待评」，随后可一键排期或制作</span>
+              <button class="btn btn-primary" id="btnRunBrainstorm">⚡ 立即脑暴 3–5 个新选题</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">最近脑暴 / 制作 / 质检执行动态</h2>
+                <div class="card-sub">实时同步 inbox 任务进度（运行中每 3 秒刷新）</div>
+              </div>
+              <button class="btn btn-sm" id="btnQuickNewTopic">＋ 手工快速立题</button>
+            </div>
+            ${
+              recentTasks.length
+                ? `<div style="display:flex;flex-direction:column;gap:8px">
+                    ${recentTasks
+                      .slice(0, 6)
+                      .map((rt) => {
+                        const cls = rt.status === "done" ? "ok" : rt.status === "failed" ? "danger" : "warn";
+                        return `
+                          <div style="padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-subtle)">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                              <strong style="font-size:13px">${esc(rt.display_title)}</strong>
+                              <span class="tag ${cls}">${esc(rt.status)}</span>
+                            </div>
+                            <div class="card-sub" style="margin-top:4px">${esc(rt.at)} · 已记 ${rt.steps_count} 步 · ${esc(rt.last_step)}</div>
+                            ${rt.result ? `<div style="margin-top:6px;font-size:12px;color:var(--text-2);white-space:pre-wrap;max-height:84px;overflow:hidden">${esc(rt.result)}</div>` : ""}
+                          </div>
+                        `;
+                      })
+                      .join("")}
+                  </div>`
+                : '<div class="empty-state" style="padding:26px">还没有内容生成类执行记录，点击左侧「立即脑暴」或在选题库点「🚀 制作」开始</div>'
+            }
+          </div>
+        </div>
+      `;
+    } else if (STATE.studioView === "peers") {
+      const cardsHtml = filteredPeers.length
+        ? filteredPeers
+            .map(
+              (p) => `
+            <div class="peer-card ${p.kind === "viral" ? "viral" : "same_topic"}">
+              <div class="peer-card-head">
+                <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+                  <span class="tag ${p.kind === "viral" ? "danger" : "info"}">${p.kind === "viral" ? "🔥 同行爆款" : "🎯 同主题"}</span>
+                  <span class="tag">${esc(p.source_label)}</span>
+                  ${p.converted ? '<span class="tag ok">已转选题 ✓</span>' : ""}
+                </div>
+                <strong style="font-size:12.5px;color:${p.likes >= 1000 ? "var(--brand)" : "var(--text-2)"}">${p.likes > 0 ? fmtNum(p.likes) + " 赞" : "已互动"}</strong>
+              </div>
+              <div class="peer-title">${esc(p.title)}</div>
+              <div class="card-sub">博主：@${esc(p.author)}${p.collected_at ? " · " + esc(p.collected_at) : ""}</div>
+              ${p.our_comment ? `<div class="peer-comment">我方短评参考：${esc(p.our_comment)}</div>` : ""}
+              <div class="peer-foot">
+                ${p.url ? `<a class="btn btn-sm btn-ghost" href="${esc(p.url)}" target="_blank" rel="noopener">原帖 ↗</a>` : "<span></span>"}
+                <button class="btn btn-sm btn-primary" data-peer-convert="${esc(p.ref_id)}">✨ 借壳转选题</button>
+              </div>
+            </div>
+          `
+            )
+            .join("")
+        : '<div class="card"><div class="empty-state">当前条件下没有同行参考，可切换「全部」或在原子指令台运行「只读补采爆款池外联候选」</div></div>';
+
+      bodyHtml = `
+        <div class="studio-filter-bar">
+          <div class="seg-group">
+            <button class="seg-btn ${STATE.peerFilter === "all" ? "active" : ""}" data-pf="all">全部 (${peerObj.total || 0})</button>
+            <button class="seg-btn ${STATE.peerFilter === "viral" ? "active" : ""}" data-pf="viral">🔥 爆款参考 (${peerObj.viral_count || 0})</button>
+            <button class="seg-btn ${STATE.peerFilter === "same_topic" ? "active" : ""}" data-pf="same_topic">🎯 同主题 (${peerObj.same_topic_count || 0})</button>
+            <button class="seg-btn ${STATE.peerFilter === "queue" ? "active" : ""}" data-pf="queue">最新待外联队列 (${peerObj.queue_count || 0})</button>
+          </div>
+          <input class="input studio-search" id="peerSearchInp" value="${esc(STATE.peerSearch)}" placeholder="搜同行标题 / 博主昵称 / 评论关键词…" />
+          <button class="btn btn-sm" id="btnCollectMoreViral">🔍 补采新爆款参考</button>
+        </div>
+        <div class="peer-grid">${cardsHtml}</div>
+      `;
+    } else if (STATE.studioView === "comments") {
+      const ciHtml = commentInsights.length
+        ? commentInsights
+            .map(
+              (c) => `
+            <div class="peer-card same_topic">
+              <div class="peer-card-head">
+                <span class="tag ${c.status === "待回复热点" ? "danger" : "info"}">${esc(c.status)}</span>
+                <span class="card-sub">${esc(c.at || "近期")}</span>
+              </div>
+              <div class="peer-title">“${esc(c.comment)}”</div>
+              <div class="card-sub">提问者：@${esc(c.author)}${c.note_title ? " · 原帖：" + esc(c.note_title) : ""}</div>
+              <div class="peer-foot">
+                <span class="card-sub">评论区真实痛点</span>
+                <button class="btn btn-sm btn-primary" data-ci-convert="${esc(c.id)}">✨ 转成新选题</button>
+              </div>
+            </div>
+          `
+            )
+            .join("")
+        : '<div class="card"><div class="empty-state">暂无评论区提问记录</div></div>';
+      bodyHtml = `
+        <div class="card" style="margin-bottom:12px;padding:12px 14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <div>
+              <strong>💬 评论区原生痛点灵感（${commentInsights.length} 条）</strong>
+              <span class="card-sub" style="margin-left:8px">来自真实读者在自家笔记下的追问，这类选题收藏与转粉率最高</span>
+            </div>
+            <button class="btn btn-sm btn-primary" id="btnBrainstormFromComments">✨ 让 AI 从这些提问批量脑暴选题</button>
+          </div>
+        </div>
+        <div class="peer-grid">${ciHtml}</div>
+      `;
+    }
+
+    root.innerHTML = `
+      <section class="grid-4" style="margin-bottom:14px">
+        <div class="kpi-card">
+          <div class="kpi-head"><span>选题库总盘</span><span class="tag ${sum.producing ? "warn" : "info"}">${sum.producing ? `${sum.producing} 制作中` : "实时联动"}</span></div>
+          <div class="kpi-val">${fmtNum(sum.total || 0)}</div>
+          <div class="kpi-sub">图文 ${sum.image_count || 0} · 视频 ${sum.video_count || 0} · 待产 ${(sum.approved || 0) + (sum.idea || 0)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-head"><span>质检通过 / 待补</span><span class="tag ok">V01-V10</span></div>
+          <div class="kpi-val" style="color:var(--ok)">${fmtNum(sum.qc_pass || 0)}</div>
+          <div class="kpi-sub">待补或未过 ${sum.qc_warn_or_fail || 0} · 质检待发 ${sum.ready || 0}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-head"><span>已挂定时 / 已发布</span><span class="tag purple">排期同步</span></div>
+          <div class="kpi-val">${fmtNum(sum.scheduled || 0)} <span style="font-size:14px;color:var(--text-3);font-weight:500">/ ${fmtNum(sum.published || 0)} 已发</span></div>
+          <div class="kpi-sub">未排期选题 ${sum.unscheduled || 0} 条待填入空位</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-head"><span>同行爆款 & 痛点参考</span><span class="tag danger">双池外联</span></div>
+          <div class="kpi-val" style="color:var(--brand)">${fmtNum(sum.peer_viral_count || 0)} <span style="font-size:14px;color:var(--text-3);font-weight:500">爆款</span></div>
+          <div class="kpi-sub">同行参考共 ${sum.peer_total || 0} 条 · 评论痛点 ${sum.comment_insights_count || 0} 条</div>
+        </div>
+      </section>
+
+      <div class="studio-subbar">
+        <div class="seg-group">
+          <button class="seg-btn ${STATE.studioView === "topics" ? "active" : ""}" data-sv="topics">📋 选题库管理 (${sum.total || 0})</button>
+          <button class="seg-btn ${STATE.studioView === "brainstorm" ? "active" : ""}" data-sv="brainstorm">✨ 脑暴新选题</button>
+          <button class="seg-btn ${STATE.studioView === "peers" ? "active" : ""}" data-sv="peers">🔥 同行爆款参考 (${peerObj.total || 0})</button>
+          <button class="seg-btn ${STATE.studioView === "comments" ? "active" : ""}" data-sv="comments">💬 评论区痛点 (${commentInsights.length})</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sm" id="btnStudioGotoBrainstorm">✨ AI 脑暴</button>
+          <button class="btn btn-sm btn-primary" id="btnStudioNewTopic">＋ 新建选题</button>
+        </div>
+      </div>
+
+      ${bodyHtml}
+    `;
+
+    // ---- 绑定事件 ----
+    root.querySelectorAll("[data-sv]").forEach((b) =>
+      b.addEventListener("click", () => {
+        STATE.studioView = b.getAttribute("data-sv");
+        renderStudio(root);
+      })
+    );
+    document.getElementById("btnStudioNewTopic").addEventListener("click", () => openTopicModal());
+    document.getElementById("btnStudioGotoBrainstorm").addEventListener("click", () => {
+      STATE.studioView = "brainstorm";
+      renderStudio(root);
+    });
+
+    if (STATE.studioView === "topics") {
+      const sInp = document.getElementById("studioSearchInp");
+      if (sInp) {
+        sInp.addEventListener("input", () => {
+          STATE.studioSearch = sInp.value;
+          renderStudio(root);
+          const next = document.getElementById("studioSearchInp");
+          if (next) { next.focus(); next.setSelectionRange(next.value.length, next.value.length); }
+        });
+      }
+      const bindSel = (id, key) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("change", () => { STATE[key] = el.value; renderStudio(root); });
+      };
+      bindSel("studioKindSel", "studioKind");
+      bindSel("studioPillarSel", "studioPillar");
+      bindSel("studioStageSel", "studioStage");
+      bindSel("studioQcSel", "studioQc");
+      bindSel("studioSchedSel", "studioSched");
+
+      const byId = Object.fromEntries(allTopics.map((t) => [t.id, t]));
+      root.querySelectorAll("[data-edit-tid]").forEach((b) =>
+        b.addEventListener("click", () => openTopicModal(byId[b.getAttribute("data-edit-tid")]))
+      );
+      root.querySelectorAll("[data-produce-tid]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const t = byId[b.getAttribute("data-produce-tid")];
+          if (t) triggerProduceTopic(t);
+        })
+      );
+      root.querySelectorAll("[data-check-tid]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const t = byId[b.getAttribute("data-check-tid")];
+          if (t) triggerCheckTopic(t);
+        })
+      );
+      root.querySelectorAll("[data-pkg-open]").forEach((b) =>
+        b.addEventListener("click", () => openPackageDrawer(b.getAttribute("data-pkg-open")))
+      );
+      root.querySelectorAll("[data-open-inbox-live]").forEach((el) =>
+        el.addEventListener("click", () => {
+          renderInboxDrawer();
+          openDrawer("inbox");
+        })
+      );
+    } else if (STATE.studioView === "brainstorm") {
+      root.querySelectorAll("[data-bs-mode]").forEach((b) =>
+        b.addEventListener("click", () => {
+          STATE.bsMode = b.getAttribute("data-bs-mode");
+          renderStudio(root);
+        })
+      );
+      document.getElementById("bsKindSel").addEventListener("change", (e) => { STATE.bsKind = e.target.value; });
+      document.getElementById("bsPillarSel").addEventListener("change", (e) => { STATE.bsPillar = e.target.value; });
+      document.getElementById("btnRunBrainstorm").addEventListener("click", () => {
+        const kw = (document.getElementById("bsKeywordInp").value || "").trim();
+        triggerBrainstorm(STATE.bsMode, STATE.bsKind, STATE.bsPillar, kw);
+      });
+      document.getElementById("btnQuickNewTopic").addEventListener("click", () => openTopicModal());
+    } else if (STATE.studioView === "peers") {
+      root.querySelectorAll("[data-pf]").forEach((b) =>
+        b.addEventListener("click", () => {
+          STATE.peerFilter = b.getAttribute("data-pf");
+          renderStudio(root);
+        })
+      );
+      const pInp = document.getElementById("peerSearchInp");
+      if (pInp) {
+        pInp.addEventListener("input", () => {
+          STATE.peerSearch = pInp.value;
+          renderStudio(root);
+          const next = document.getElementById("peerSearchInp");
+          if (next) { next.focus(); next.setSelectionRange(next.value.length, next.value.length); }
+        });
+      }
+      document.getElementById("btnCollectMoreViral").addEventListener("click", () => runAtomicAction("collect_viral_candidates"));
+      const peerById = Object.fromEntries((peerObj.items || []).map((p) => [p.ref_id, p]));
+      root.querySelectorAll("[data-peer-convert]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const p = peerById[b.getAttribute("data-peer-convert")];
+          if (!p) return;
+          openTopicModal(
+            {
+              title: "",
+              kind: "image",
+              scene: p.kind === "viral" ? "同行爆款借壳" : "同主题深挖",
+              stage: "idea",
+              priority: p.likes >= 2000 ? "high" : "normal",
+              source_type: "peer_viral",
+              source_ref: `同行${p.kind === "viral" ? "爆款" : "同题"} @${p.author}（${p.likes ? fmtNum(p.likes) + "赞" : "已互动"}）`,
+              source_url: p.url || "",
+              hook: `对标原帖：${p.title}\n拆解切入：保留高共鸣结构，换用我方账号垂类实操清单。`,
+            },
+            `✨ 借壳转选题 ← @${p.author}`
+          );
+        })
+      );
+    } else if (STATE.studioView === "comments") {
+      document.getElementById("btnBrainstormFromComments").addEventListener("click", () => {
+        triggerBrainstorm("comments", "图文+视频混合", "", "基于评论区真实读者提问批量生成高转化选题");
+      });
+      const ciById = Object.fromEntries(commentInsights.map((c) => [c.id, c]));
+      root.querySelectorAll("[data-ci-convert]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const c = ciById[b.getAttribute("data-ci-convert")];
+          if (!c) return;
+          openTopicModal(
+            {
+              title: "",
+              kind: "image",
+              scene: "评论区痛点",
+              stage: "approved",
+              priority: "high",
+              source_type: "comment_insight",
+              source_ref: `评论提问 @${c.author}`,
+              hook: `读者原话：${c.comment}`,
+            },
+            `💬 评论痛点转选题 ← @${c.author}`
+          );
+        })
+      );
+    }
   }
 
   /* ===== TAB: 每日时间线（06:30 起，左=全部动作及结果，右=账号实时动态） ===== */
@@ -2089,6 +2828,7 @@
     else if (STATE.tab === "timeline") renderTimeline(root);
     else if (STATE.tab === "pools") renderPools(root);
     else if (STATE.tab === "atomic") renderAtomic(root);
+    else if (STATE.tab === "studio") renderStudio(root);
     else if (STATE.tab === "schedule") renderSchedule(root);
     else if (STATE.tab === "analytics") renderAnalytics(root);
     else if (STATE.tab === "content") renderContent(root);
@@ -2112,21 +2852,43 @@
     document.getElementById("drawerBackdrop").addEventListener("click", closeDrawers);
     document.getElementById("lightbox").addEventListener("click", () => document.getElementById("lightbox").classList.remove("open"));
 
+    // 选题新建 / 编辑弹窗事件
+    const tmForm = document.getElementById("topicModalForm");
+    if (tmForm) tmForm.addEventListener("submit", saveTopicModal);
+    const tmTitle = document.getElementById("tmTitle");
+    if (tmTitle) tmTitle.addEventListener("input", updateTmTitleCount);
+    const btnCloseTm = document.getElementById("btnCloseTopicModal");
+    if (btnCloseTm) btnCloseTm.addEventListener("click", closeTopicModal);
+    const btnCancelTm = document.getElementById("btnCancelTopicModal");
+    if (btnCancelTm) btnCancelTm.addEventListener("click", closeTopicModal);
+    const btnDelTm = document.getElementById("btnDeleteTopic");
+    if (btnDelTm) btnDelTm.addEventListener("click", deleteTopicFromModal);
+    const tmBackdrop = document.getElementById("topicModalBackdrop");
+    if (tmBackdrop) tmBackdrop.addEventListener("click", (e) => { if (e.target === tmBackdrop) closeTopicModal(); });
+
     document.addEventListener("keydown", (e) => {
       const tag = (e.target && e.target.tagName) || "";
+      if (e.key === "Escape") {
+        const modalOpen = document.getElementById("topicModalBackdrop") && document.getElementById("topicModalBackdrop").classList.contains("open");
+        if (modalOpen) {
+          closeTopicModal();
+          return;
+        }
+      }
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
         if (e.key === "Escape") e.target.blur();
         return;
       }
       if (e.key === "Escape") {
         document.getElementById("lightbox").classList.remove("open");
+        closeTopicModal();
         closeDrawers();
       } else if (e.key === "r" || e.key === "R") {
         loadWorkbench(false);
       } else if (e.key === "n" || e.key === "N") {
         renderInboxDrawer();
         openDrawer("inbox");
-      } else if (["1", "2", "3", "4", "5", "6", "7", "8"].includes(e.key)) {
+      } else if (["1", "2", "3", "4", "5", "6", "7", "8", "9"].includes(e.key)) {
         const tab = Object.keys(TAB_META)[Number(e.key) - 1];
         if (tab) switchTab(tab);
       }

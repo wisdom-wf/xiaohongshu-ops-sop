@@ -17,7 +17,7 @@
           <div class="brand-sub">
             <span id="sbRegion">通用口径</span>
             <span>·</span>
-            <span id="sbSkillVer">v1.2.0</span>
+            <span id="sbSkillVer">v1.3.0</span>
           </div>
         </div>
       </div>
@@ -38,6 +38,10 @@
         <button class="nav-item" data-tab="atomic">
           <span class="nav-item-left"><span class="nav-icon">⚡</span><span>原子指令台</span></span>
           <span class="nav-badge" id="badgeAtomic">—</span>
+        </button>
+        <button class="nav-item" data-tab="studio">
+          <span class="nav-item-left"><span class="nav-icon">✦</span><span>内容生成</span></span>
+          <span class="nav-badge" id="badgeStudio">—</span>
         </button>
         <button class="nav-item" data-tab="schedule">
           <span class="nav-item-left"><span class="nav-icon">◫</span><span>发布排期</span></span>
@@ -60,7 +64,7 @@
       <div class="sidebar-footer">
         <div id="sbDateText">加载中…</div>
         <div class="shortcut-hint">
-          <span><span class="kbd">1-8</span> 切页</span>
+          <span><span class="kbd">1-9</span> 切页</span>
           <span><span class="kbd">R</span> 刷新</span>
           <span><span class="kbd">N</span> 指令</span>
           <span><span class="kbd">Esc</span> 关抽屉</span>
@@ -130,6 +134,105 @@
     </div>
     <div class="drawer-body" id="inboxDrawerBody"></div>
   </aside>
+
+  <!-- 选题新建 / 编辑弹窗 -->
+  <div class="modal-backdrop" id="topicModalBackdrop">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="topicModalTitle">
+      <div class="modal-head">
+        <div>
+          <div style="font-weight:700;font-size:15px" id="topicModalTitle">新建选题</div>
+          <div class="card-sub" id="topicModalSub">支持多维场景标注、排期与发布包绑定</div>
+        </div>
+        <button class="btn btn-sm btn-ghost" id="btnCloseTopicModal">✕ 关闭</button>
+      </div>
+      <form class="modal-body" id="topicModalForm">
+        <input type="hidden" id="tmId" />
+        <input type="hidden" id="tmSourceType" value="manual" />
+        <input type="hidden" id="tmSourceUrl" value="" />
+        <div class="form-row">
+          <label class="form-label">选题标题 <span id="tmTitleCount" class="card-sub">0/20 字</span></label>
+          <input class="input" id="tmTitle" required placeholder="≤20字，前6字放重点（如：年底家庭对账，先查这3张表少花钱）" />
+        </div>
+        <div class="form-grid-3">
+          <div>
+            <label class="form-label">笔记类型</label>
+            <select class="input" id="tmKind">
+              <option value="image">图文卡片</option>
+              <option value="video">口播视频</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">内容支柱</label>
+            <input class="input" id="tmPillar" list="tmPillarList" placeholder="如：家庭财务整理、日常效率清单" />
+            <datalist id="tmPillarList"></datalist>
+          </div>
+          <div>
+            <label class="form-label">笔记场景</label>
+            <input class="input" id="tmScene" placeholder="如：年底省钱 / 极简收纳 / 消费避坑" />
+          </div>
+        </div>
+        <div class="form-grid-3">
+          <div>
+            <label class="form-label">制作阶段</label>
+            <select class="input" id="tmStage">
+              <option value="idea">灵感待评</option>
+              <option value="approved">已立项待产</option>
+              <option value="producing">制作中</option>
+              <option value="ready">质检通过待发</option>
+              <option value="scheduled">已挂定时</option>
+              <option value="published">已发布</option>
+              <option value="archived">已搁置</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">目标排期日期</label>
+            <input class="input" type="date" id="tmSchedDate" />
+          </div>
+          <div>
+            <label class="form-label">目标时间 / 优先级</label>
+            <div style="display:flex;gap:6px">
+              <input class="input" id="tmSchedTime" placeholder="07:30" style="width:90px" />
+              <select class="input" id="tmPriority">
+                <option value="high">高优</option>
+                <option value="normal" selected>普通</option>
+                <option value="low">备选</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">首图完整承诺句（图文必写：谁 + 什么情况 + 能做什么 + 数字/结果）</label>
+          <input class="input" id="tmPromise" placeholder="例：年底家庭对账先查这3张表，15分钟揪出隐形扣费" />
+        </div>
+        <div class="form-row">
+          <label class="form-label">痛点钩子 / 对标拆解思路</label>
+          <textarea class="input" id="tmHook" rows="2" placeholder="记录读者原话、对标爆款借壳角度或核心信息点…"></textarea>
+        </div>
+        <div class="form-grid-2">
+          <div>
+            <label class="form-label">绑定发布包目录（可选，绑定后自动实时探测质检状态）</label>
+            <input class="input" id="tmPackage" list="tmPkgList" placeholder="如：publish/图文55_xxx" />
+            <datalist id="tmPkgList"></datalist>
+          </div>
+          <div>
+            <label class="form-label">灵感 / 对标来源</label>
+            <input class="input" id="tmSourceRef" placeholder="如：同行爆款 @xxx / 评论区痛点" />
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">备注</label>
+          <input class="input" id="tmNote" placeholder="排期或制作补充说明" />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-sm btn-ghost" id="btnDeleteTopic" style="color:var(--danger);display:none">归档 / 删除</button>
+          <div style="display:flex;gap:8px;margin-left:auto">
+            <button type="button" class="btn btn-sm" id="btnCancelTopicModal">取消</button>
+            <button type="submit" class="btn btn-sm btn-primary" id="btnSaveTopicModal">保存选题</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- 图片放大 Lightbox -->
   <div class="lightbox" id="lightbox">

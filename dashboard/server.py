@@ -70,6 +70,7 @@ import workbench  # noqa: E402  # dashboard/workbench.py：工作台实时聚合
 import conversion_pools  # noqa: E402  # dashboard/conversion_pools.py：涨粉三池引擎
 import atomic_actions  # noqa: E402  # dashboard/atomic_actions.py：原子指令目录与直跑引擎
 import timeline as tl_mod  # noqa: E402  # dashboard/timeline.py：纵向双翼时间线引擎
+import content_studio  # noqa: E402  # dashboard/content_studio.py：内容生成与选题库引擎
 
 ROOT = _paths.get_workspace_root()
 WEB_DIR = _paths.WEB_DIR
@@ -377,6 +378,16 @@ class Handler(BaseHTTPRequestHandler):
                            500)
             return
 
+        if path == "/api/studio":
+            try:
+                self._json({"ok": True, "data": content_studio.build_content_studio()})
+            except Exception as exc:
+                import traceback
+                traceback.print_exc()
+                self._json({"ok": False, "error": f"{type(exc).__name__}: {exc}"},
+                           500)
+            return
+
         if path == "/api/package":
             qs = parse_qs(urlparse(self.path).query)
             slug = (qs.get("slug") or [""])[0]
@@ -670,6 +681,83 @@ class Handler(BaseHTTPRequestHandler):
                 user_id=body.get("user_id") or "",
                 signal=body.get("signal") or "",
                 note=body.get("note") or "",
+            )
+            self._json(res, 200 if res.get("ok") else 400)
+            return
+
+        # ---------- 内容生成板块：选题库 CRUD / 脑暴 / 一键制作 / 一键质检 ----------
+        if path == "/api/studio/topics":
+            res = content_studio.create_topic(body)
+            self._json(res, 200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/studio/topics/update":
+            res = content_studio.update_topic(body.get("id") or "", body.get("patch") or body)
+            self._json(res, 200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/studio/topics/delete":
+            res = content_studio.delete_topic(body.get("id") or "")
+            self._json(res, 200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/studio/brainstorm":
+            params = {
+                "source_mode": body.get("source_mode") or "comments",
+                "kind": body.get("kind") or "图文+视频混合",
+                "pillar": body.get("pillar") or "",
+                "keyword": body.get("keyword") or "",
+                "target_name": (body.get("keyword") or body.get("source_mode") or "新选题脑暴")[:20],
+            }
+            res = atomic_actions.dispatch_atomic(
+                "brainstorm_topics", params, append_inbox, trigger_autoexec
+            )
+            self._json(res, 200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/studio/produce":
+            tid = (body.get("topic_id") or "").strip()
+            title = (body.get("title") or "").strip()
+            if not title:
+                self._json({"ok": False, "error": "缺少选题标题"}, 400)
+                return
+            params = {
+                "topic_id": tid,
+                "target_name": title,
+                "title": title,
+                "kind": body.get("kind") or "image",
+                "pillar": body.get("pillar") or "",
+                "scene": body.get("scene") or "",
+                "promise": body.get("promise") or "",
+                "hook": body.get("hook") or "",
+                "source_ref": body.get("source_ref") or "",
+                "package": body.get("package") or "",
+                "note": body.get("note") or "",
+            }
+            res = atomic_actions.dispatch_atomic(
+                "produce_topic", params, append_inbox, trigger_autoexec
+            )
+            if res.get("ok") and tid:
+                content_studio.update_topic(tid, {
+                    "stage": "producing",
+                    "active_task_id": (res.get("item") or {}).get("id") or "",
+                })
+            self._json(res, 200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/studio/check":
+            pkg = (body.get("package") or "").strip()
+            if not pkg:
+                self._json({"ok": False, "error": "该选题尚未绑定发布包目录，无法运行机器质检"}, 400)
+                return
+            params = {
+                "topic_id": (body.get("topic_id") or "").strip(),
+                "target_name": body.get("title") or os.path.basename(pkg),
+                "package": pkg,
+                "kind": body.get("kind") or "image",
+            }
+            res = atomic_actions.dispatch_atomic(
+                "check_topic_package", params, append_inbox, trigger_autoexec
             )
             self._json(res, 200 if res.get("ok") else 400)
             return

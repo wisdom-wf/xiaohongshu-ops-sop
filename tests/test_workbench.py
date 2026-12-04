@@ -26,6 +26,7 @@ class WorkbenchTests(unittest.TestCase):
         cls.timeline = importlib.import_module("timeline")
         cls.pools = importlib.import_module("conversion_pools")
         cls.atomic = importlib.import_module("atomic_actions")
+        cls.studio = importlib.import_module("content_studio")
 
     def test_demo_workspace_dates_shifted_to_today(self) -> None:
         wb = self.workbench.build_workbench(self.collect.build())
@@ -76,6 +77,28 @@ class WorkbenchTests(unittest.TestCase):
         for act in self.atomic.ATOMIC_CATALOG:
             self.assertIn(act["mode"], ("script", "agent"))
             self.assertIn(act["risk"], ("read", "write"))
+
+    def test_content_studio_topics_crud_and_peer_references(self) -> None:
+        cs = self.studio.build_content_studio()
+        self.assertGreaterEqual(cs["summary"]["total"], 6)
+        self.assertGreaterEqual(cs["summary"]["peer_viral_count"], 3)
+        self.assertGreaterEqual(cs["summary"]["comment_insights_count"], 2)
+        self.assertGreaterEqual(cs["summary"]["qc_pass"], 1)
+
+        # Create -> Update -> Delete inside isolated temp demo workspace
+        created = self.studio.create_topic({
+            "title": "测试脑暴新选题：年底3笔账先对清",
+            "kind": "image",
+            "pillar": "家庭财务整理",
+            "scene": "年底整理",
+            "stage": "idea",
+        })
+        self.assertTrue(created.get("ok"), created)
+        tid = created["topic"]["id"]
+        updated = self.studio.update_topic(tid, {"stage": "approved", "scheduled_date": "2026-12-20"})
+        self.assertTrue(updated.get("ok"), updated)
+        deleted = self.studio.delete_topic(tid)
+        self.assertTrue(deleted.get("ok"), deleted)
 
 
 if __name__ == "__main__":

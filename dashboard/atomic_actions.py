@@ -195,6 +195,37 @@ ATOMIC_CATALOG: list[dict] = [
         "description": "在允许窗口内执行 1 轮标准外联（≤2 条，间隔 ≥10 分钟，≤30 字，过 lint 与冷却门禁，写台账并清标签至 0）。",
         "needs_confirm": True,
     },
+    # --- 内容生成 & 选题制作 ---
+    {
+        "id": "brainstorm_topics",
+        "pool": "studio",
+        "name": "AI 脑暴新选题并入选题库",
+        "mode": "agent",
+        "risk": "read",
+        "est": "1–2 分钟",
+        "description": "结合评论区高频痛点、双池外联同行爆款或内容支柱缺口，按 S/A/B 标题公式产出 3–5 个可执行新选题，直接落盘到选题库（不发布）。",
+        "needs_confirm": False,
+    },
+    {
+        "id": "produce_topic",
+        "pool": "studio",
+        "name": "从选题库一键开始制作内容包",
+        "mode": "agent",
+        "risk": "write",
+        "est": "3–6 分钟",
+        "description": "按 xiaohongshu-ops 全套硬规则生成指定选题的发布包（图文含首图承诺句/270px/联系表/V01-V10；视频含脚本与本地预览），仅制作与质检、不自动发布。",
+        "needs_confirm": True,
+    },
+    {
+        "id": "check_topic_package",
+        "pool": "studio",
+        "name": "运行发布包硬门质检（秒出结果）",
+        "mode": "script",
+        "risk": "read",
+        "est": "2 秒",
+        "description": "本地直跑 check_publish_package.py --json 核验标题、数字兑现、视觉复核 V01–V10 与文件完整度，并实时回写选题库质检状态。",
+        "needs_confirm": False,
+    },
 ]
 
 CATALOG_BY_ID = {a["id"]: a for a in ATOMIC_CATALOG}
@@ -310,6 +341,27 @@ def _build_agent_instruction(spec: dict, params: dict) -> str:
             "【原子指令·单轮双池外联（1同题+1爆款）】严格按顺序执行：① 秒退检查（非 02:00-06:30 静默窗、今日 total<30、reply_gaps 已清或优先处理、无并发写者、优先打在 07:30-09:00 / 13:30-14:45 / 19:00-23:30 三大进粉峰）；"
             "② 强制从 data/outreach_queue.json 穿插执行 1 条同主题 + 1 条爆款（重启公域访客水泵；单轮最多 2 条，相邻间隔 ≥10 分钟，每条 ≤30 汉字且过 lint_comments.py 与 7 天冷却）；"
             "③ 逐条写入 outreach_ledger.py（带 --round-id）与 dashboard/data/runs.jsonl。"
+        ),
+        "brainstorm_topics": (
+            f"【原子指令·AI 脑暴新选题入库】脑暴方向：{params.get('source_mode') or 'comments'}｜"
+            f"目标类型：{params.get('kind') or '图文+视频混合'}｜目标支柱/场景：{params.get('pillar') or '不限'}｜"
+            f"关键词/焦点：{params.get('keyword') or '自动读取评论区高频提问与双池外联爆款参考'}。\n"
+            "执行步骤：\n"
+            "1. 先读 SKILL.md 与 xiaohongshu-ops.yaml，按 S/A/B 标题公式（≤20 字、前 6 字放重点、无禁用开头）与数字独立兑现规则，产出 3–5 个具体、可立刻执行的选题；\n"
+            "2. 结合 dashboard/data/reply_gaps.json、reply_log.jsonl 与 data/outreach_queue.json 中的真实痛点/同行高赞参考，不编造数字；\n"
+            "3. 每条选题通过 python3 调用 dashboard/content_studio.py 的 create_topic(...) 写入 dashboard/data/topics.json（stage='idea'）；\n"
+            "4. 本轮纯策划，不发布、不评论、不产生付费生成；把新增选题清单写入 inbox result。"
+        ),
+        "produce_topic": (
+            f"【原子指令·选题一键开始制作】选题 ID：{params.get('topic_id') or '未指定'}｜"
+            f"标题：{params.get('title') or target_name or '未指定'}｜"
+            f"笔记类型：{'视频 (video)' if params.get('kind') == 'video' else '图文 (image)'}｜"
+            f"支柱/场景：{params.get('pillar') or '—'} / {params.get('scene') or '—'}\n"
+            f"首图承诺句：{params.get('promise') or '请按规则先写完整承诺句'}\n"
+            f"痛点/参考钩子：{params.get('hook') or params.get('source_ref') or '—'}\n"
+            f"目标发布包目录：{params.get('package') or '请在 publish/ 下按规范新建目录'}\n"
+            "严格按 SKILL.md 与 references/image-visual-rules.md 产出发布包并运行 check_publish_package.py --json 确认 ok:true，"
+            "随后回写 dashboard/data/topics.json（package 与 stage='ready'）；**停在质检完成，严禁自动发布**。"
         ),
     }
     base = prompts.get(aid, spec["description"])
@@ -453,6 +505,50 @@ def execute_script_action(tid: str, action_id: str, params: dict) -> None:
             _inbox_cli("done", tid, f"盘前核查完成（{time.time()-t0:.1f}s）")
             return
 
+        if action_id == "check_topic_package":
+            pkg = (params.get("package") or "").strip().strip("/")
+            kind = (params.get("kind") or "image").strip().lower()
+            topic_id = (params.get("topic_id") or "").strip()
+            if not pkg:
+                _inbox_cli("fail", tid, "缺少发布包路径（package），请先为该选题绑定 publish/<slug> 目录")
+                return
+            _inbox_cli("step", tid, f"运行 check_publish_package.py 校验 {pkg}（类型：{kind}）…", "--kind", "info")
+            rc, out, err = _run_py(
+                "xiaohongshu-ops/scripts/check_publish_package.py",
+                [pkg, "--config", "xiaohongshu-ops.yaml", "--kind", kind, "--json"],
+                timeout=60,
+            )
+            parsed = {}
+            try:
+                parsed = json.loads(out) if out else {}
+            except Exception:
+                parsed = {"ok": rc == 0, "raw": (out or err)[:600]}
+            import content_studio
+            ok_flag = bool(parsed.get("ok"))
+            errs = parsed.get("errors") or []
+            warns = parsed.get("warnings") or []
+            content_studio.save_qc_cache(pkg, {
+                "ok": ok_flag,
+                "errors": errs,
+                "warnings": warns,
+                "kind": kind,
+            })
+            if topic_id and ok_flag:
+                content_studio.update_topic(topic_id, {"stage": "ready"})
+            summary_lines = [
+                f"发布包：{pkg}（{kind}）",
+                f"质检结论：{'✅ PASS（ok: true）' if ok_flag else '❌ FAIL（存在阻断项）'}",
+                f"Error：{len(errs)} 项｜Warning：{len(warns)} 项",
+            ]
+            for e in errs[:6]:
+                summary_lines.append(f"  [ERR] {e.get('message') if isinstance(e, dict) else e}")
+            for w in warns[:4]:
+                summary_lines.append(f"  [WARN] {w.get('message') if isinstance(w, dict) else w}")
+            _inbox_cli("step", tid, "质检结果已实时回写选题库", "--kind", "ok" if ok_flag else "warn")
+            _inbox_cli("result", tid, "\n".join(summary_lines))
+            _inbox_cli("done", tid, f"质检完成：{'通过' if ok_flag else '未过'}（{time.time()-t0:.1f}s）")
+            return
+
         _inbox_cli("fail", tid, f"未知脚本原子动作：{action_id}")
     except subprocess.TimeoutExpired:
         _inbox_cli("step", tid, "执行超时", "--kind", "err")
@@ -477,7 +573,7 @@ def dispatch_atomic(action_id: str, params: dict | None, append_inbox_fn, trigge
         else f"【原子指令】{display_title}\n{spec['description']}"
     )
 
-    pool_tag_map = {"growth": "涨粉", "liker": "赞藏池", "commenter": "留言池", "outreach": "外联池", "publish": "发布"}
+    pool_tag_map = {"growth": "涨粉", "liker": "赞藏池", "commenter": "留言池", "outreach": "外联池", "publish": "发布", "studio": "内容生成"}
     rec = {
         "id": "t" + _now().strftime("%Y%m%d%H%M%S%f"),
         "at": _now().isoformat(),
@@ -489,6 +585,7 @@ def dispatch_atomic(action_id: str, params: dict | None, append_inbox_fn, trigge
         "action_risk": spec["risk"],
         "target_name": target_name or None,
         "target_uid": (params.get("target_uid") or "").strip() or None,
+        "topic_id": (params.get("topic_id") or "").strip() or None,
         "authorized_atomic": True,
         "priority": "high" if spec["risk"] == "write" else "normal",
         "tag": pool_tag_map.get(spec["pool"], "原子动作"),

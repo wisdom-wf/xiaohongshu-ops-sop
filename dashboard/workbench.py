@@ -1292,8 +1292,10 @@ def build_workbench(board_data: dict | None = None) -> dict:
     import conversion_pools
     import atomic_actions
     import timeline as tl_mod
+    import content_studio
     growth_pools = conversion_pools.build_conversion_pools()
     today_timeline = tl_mod.build_timeline(moment.strftime("%Y-%m-%d"))
+    studio_data = content_studio.build_content_studio(cfg)
 
     dimensions = (board_data or {}).get("dimensions") or []
     dim_summary = (board_data or {}).get("dim_summary") or {}
@@ -1334,6 +1336,7 @@ def build_workbench(board_data: dict | None = None) -> dict:
         "freshness": freshness,
         "growth_pools": growth_pools,
         "timeline": today_timeline,
+        "content_studio": studio_data,
         "atomic_catalog": atomic_actions.ATOMIC_CATALOG,
         "inbox": {
             "total": len(inbox_items),
