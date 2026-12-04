@@ -1,0 +1,74 @@
+[
+  {
+    "id": "demo_q01",
+    "author": "高效生活实验室",
+    "author_id": "demo_qa01",
+    "likes": 12400,
+    "kind": "viral",
+    "title": "下班两小时如何恢复精力",
+    "source": "demo",
+    "text": "把晚间琐事做成固定清单真轻松，这套节奏我也照着用。",
+    "collected_at": "__TODAY__T09:00:00+08:00",
+    "style": "empathy"
+  },
+  {
+    "id": "demo_q02",
+    "author": "务实理财记",
+    "author_id": "demo_qa02",
+    "likes": 1680,
+    "kind": "same_topic",
+    "title": "家庭固定账单年度清理表",
+    "source": "demo",
+    "text": "按月核对自动续费这步讲得透，我也刚清掉三笔闲置。",
+    "collected_at": "__TODAY__T09:00:00+08:00",
+    "style": "detail"
+  },
+  {
+    "id": "demo_q03",
+    "author": "低成本幸福指南",
+    "author_id": "demo_qa03",
+    "likes": 8900,
+    "kind": "viral",
+    "title": "月薪五千也能存下钱的六个习惯",
+    "source": "demo",
+    "text": "自带水杯和午饭一年多存几千真扎实，我也在坚持。",
+    "collected_at": "__TODAY__T09:00:00+08:00",
+    "style": "empathy"
+  },
+  {
+    "id": "demo_q04",
+    "author": "厨房收纳手账",
+    "author_id": "demo_qa04",
+    "likes": 920,
+    "kind": "same_topic",
+    "title": "小户型冰箱分区不浪费指南",
+    "source": "demo",
+    "text": "透明收纳盒贴日期标签太实用，食材浪费确实少很多。",
+    "collected_at": "__TODAY__T09:00:00+08:00",
+    "style": "detail"
+  },
+  {
+    "id": "demo_q05",
+    "author": "极简主义练习生",
+    "author_id": "demo_qa05",
+    "likes": 15200,
+    "kind": "viral",
+    "title": "坚持极简三年后的真实变化",
+    "source": "demo",
+    "text": "回归纯过日子不用盲目跟风真清醒，这份松弛我也认同。",
+    "collected_at": "__TODAY__T09:00:00+08:00",
+    "style": "empathy"
+  },
+  {
+    "id": "demo_q06",
+    "author": "账本整理师",
+    "author_id": "demo_qa06",
+    "likes": 1150,
+    "kind": "same_topic",
+    "title": "年底家庭保单与银行卡体检",
+    "source": "demo",
+    "text": "把休眠卡和续保日期列在一张表太清晰，我也正准备理。",
+    "collected_at": "__TODAY__T09:00:00+08:00",
+    "style": "detail"
+  }
+]

@@ -1,0 +1,123 @@
+{
+  "updated_at": "__NOW_ISO__",
+  "overrides": {
+    "liker:uid:demo_u01": {
+      "stage": "contacted",
+      "note": "已完成主页真诚回访，等待回粉",
+      "updated_at": "__TODAY__T14:21:00+08:00"
+    },
+    "liker:uid:demo_u02": {
+      "stage": "converted",
+      "note": "通知页已确认转为粉丝",
+      "updated_at": "__D-1__T21:10:00+08:00"
+    },
+    "liker:uid:demo_u03": {
+      "stage": "converted",
+      "note": "回访后 3 小时关注",
+      "updated_at": "__D-2__T19:40:00+08:00"
+    },
+    "liker:uid:demo_u04": {
+      "stage": "followed",
+      "note": "同频效率博主，已主页关注",
+      "updated_at": "__D-1__T16:30:00+08:00"
+    },
+    "commenter:name:云朵收纳控": {
+      "stage": "converted",
+      "note": "回复后主页回访已转粉",
+      "updated_at": "__D-1__T16:00:00+08:00"
+    },
+    "commenter:name:可乐加冰不加糖": {
+      "stage": "converted",
+      "note": "互动回访后已关注",
+      "updated_at": "__D-1__T22:10:00+08:00"
+    },
+    "commenter:name:蓝山手冲": {
+      "stage": "contacted",
+      "note": "已回复并完成主页回访",
+      "updated_at": "__TODAY__T10:30:00+08:00"
+    }
+  },
+  "imported": {
+    "liker": [
+      {
+        "name": "阿木记账本",
+        "user_id": "demo_u05",
+        "signal": "赞+收藏（2篇家庭账本笔记）",
+        "note": "高意向双行为未关注",
+        "added_at": "__TODAY__T09:12:00+08:00"
+      },
+      {
+        "name": "周周不加班",
+        "user_id": "demo_u06",
+        "signal": "赞+收藏（换季衣柜整理）",
+        "note": "高意向双行为未关注",
+        "added_at": "__TODAY__T10:40:00+08:00"
+      },
+      {
+        "name": "小橘子爱省钱",
+        "user_id": "demo_u07",
+        "signal": "赞+收藏（水电账单核对）",
+        "note": "高意向双行为未关注",
+        "added_at": "__TODAY__T13:15:00+08:00"
+      },
+      {
+        "name": "南城咖啡馆",
+        "user_id": "demo_u08",
+        "signal": "赞+收藏（冰箱分区法）",
+        "note": "高意向双行为未关注",
+        "added_at": "__TODAY__T15:20:00+08:00"
+      },
+      {
+        "name": "米粒妈妈日记",
+        "user_id": "demo_u09",
+        "signal": "收藏了你的笔记",
+        "note": "近 24h 收藏未关注",
+        "added_at": "__TODAY__T16:05:00+08:00"
+      },
+      {
+        "name": "清风书桌",
+        "user_id": "demo_u10",
+        "signal": "赞了你的笔记",
+        "note": "同频效率工具用户",
+        "added_at": "__D-1__T20:15:00+08:00"
+      },
+      {
+        "name": "半糖冰美式",
+        "user_id": "demo_u11",
+        "signal": "收藏了你的笔记",
+        "note": "近 48h 收藏未关注",
+        "added_at": "__D-1__T18:30:00+08:00"
+      },
+      {
+        "name": "林间听风",
+        "user_id": "demo_u01",
+        "signal": "赞+收藏（日常效率清单）",
+        "note": "已完成主页回访",
+        "added_at": "__D-1__T11:20:00+08:00"
+      },
+      {
+        "name": "安安小厨房",
+        "user_id": "demo_u02",
+        "signal": "赞+收藏（买菜省钱表）",
+        "note": "已转粉",
+        "added_at": "__D-2__T15:10:00+08:00"
+      },
+      {
+        "name": "早起打卡小陈",
+        "user_id": "demo_u03",
+        "signal": "赞+收藏（年度固定支出）",
+        "note": "已转粉",
+        "added_at": "__D-3__T09:50:00+08:00"
+      },
+      {
+        "name": "极简笔记本",
+        "user_id": "demo_u04",
+        "signal": "赞了你的笔记",
+        "note": "已关注回访",
+        "added_at": "__D-2__T14:22:00+08:00"
+      }
+    ],
+    "commenter": [],
+    "outreach": []
+  }
+}

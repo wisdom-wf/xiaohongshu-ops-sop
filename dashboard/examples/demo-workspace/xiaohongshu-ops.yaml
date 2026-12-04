@@ -1,0 +1,241 @@
+# 演示工作区配置（零占位符，可直接通过 doctor.py 体检）
+schema_version: 1
+
+account:
+  name: "生活效率派"
+  user_id: "demo-account-001"
+  positioning: "帮普通家庭算清日常省钱与实用生活效率账"
+  primary_goal: "profile_visits_and_follows"
+  timezone: "Asia/Shanghai"
+  audience:
+    - "关注家庭财务整理的务实读者"
+    - "追求极简收纳与效率生活的上班族"
+  profile_promise: "每条只讲清一个可立刻落地的家庭省钱或生活效率动作"
+  goal:
+    target_fans: 500
+    target_date: "__D+4__"
+
+automation:
+  mode: "manual_only"
+  create_or_resume_requires_explicit_approval: true
+
+content:
+  default_region: "通用"
+  daily_max_notes: 2
+  daily_mix_ceiling:
+    video: 1
+    image: 1
+  pillars:
+    - name: "家庭财务整理"
+      ratio: 0.45
+    - name: "日常效率清单"
+      ratio: 0.30
+    - name: "消费避坑实测"
+      ratio: 0.15
+    - name: "实用生活技巧"
+      ratio: 0.10
+  video:
+    duration_seconds: [45, 60]
+    info_points: [6, 8]
+    require_gap_hook: true
+    require_stance: true
+    require_share_target: true
+    require_source_card: true
+  image:
+    cards_target: [6, 8]
+    cards_hard_max: 10
+    require_source_page: true
+    visual_gate:
+      required: true
+      review_file: "visual-review.json"
+      preview_width_px: 270
+      canvas: [1080, 1440]
+      min_key_text_px: 38
+      min_support_text_px: 30
+      min_source_text_px: 26
+      min_normal_contrast_ratio: 4.5
+      min_large_contrast_ratio: 3.0
+      required_checks: [V01, V02, V03, V04, V05, V06, V07, V08, V09, V10]
+    require_save_summary: true
+  title:
+    max_chars: 20
+    first_chars_priority: 6
+    formula_priority: ["S", "A", "B"]
+    banned_openings:
+      - "了解一下"
+      - "须知"
+      - "解读"
+      - "盘点"
+      - "干货"
+      - "到底"
+      - "为什么"
+
+publishing:
+  image_windows:
+    - "07:30-08:30"
+  video_windows:
+    - "19:15-20:15"
+  min_gap_hours: 8
+  same_day_duplicate_topic: false
+  repeat_window_days: 7
+  randomize_minute: true
+  schedule_lock_required: true
+  missed_slot_policy: "skip_no_backfill"
+  verify_today_note_count: true
+  verify_after_publish: true
+
+analytics:
+  cohort: all_published
+  checkpoints_hours: [24, 72]
+  targets:
+    daily_views: 3000
+    single_note_views: 5000
+    daily_follows: 8
+    daily_profile_visits: 80
+    video_cover_ctr: 0.04
+    image_cover_ctr: 0.06
+    video_completion_rate: 0.08
+    collect_rate: 0.03
+    share_rate: 0.005
+    comments_per_note: 2
+    follows_per_100_views: 0.8
+    profile_visits_per_100_views: 3.0
+
+engagement:
+  direct_messages:
+    mode: "read_only"
+    auto_reply: false
+    manual_approval_required: true
+    max_sends_per_run: 3
+  own_comments:
+    first_comment_minutes: 30
+    reply_within_hours: 2
+    regular_checks: []
+    max_replies_per_run: 5
+    max_first_comments_per_run: 2
+    historical_zero_comment_backfill: false
+    question_policy: "optional_max_one"
+  outreach:
+    daily_total: 30
+    daily_total_basis: "planned_ceiling"
+    planned_target_only: true
+    pools:
+      same_topic: 15
+      viral: 15
+    same_topic:
+      recency_hours: 72
+      min_existing_comments: 1
+      reject_zero_comment: true
+      prefer_keyword_plus_region: true
+      region_terms:
+        - "一线城市"
+      search_queries:
+        - "家庭账本 省钱清单"
+        - "衣柜整理 断舍离"
+        - "理性消费 避坑"
+      selection_note: "优先近期、评论区有真实讨论、内容质量高的同主题笔记。"
+    viral:
+      freshness_hours: 72
+      min_likes: 1000
+      selection_note: "优先流量大且评论区仍活跃的热门内容。"
+    scheduling:
+      active_windows: ["00:00-02:00", "06:30-24:00"]
+      peak_windows: ["00:00-02:00", "18:00-24:00"]
+      peak_share: 0.6
+      quiet_window: "02:00-06:30"
+      night_session_policy: "allow_peak_continuation"
+      min_gap_minutes: 10
+      max_per_rolling_60m: 3
+      max_success_per_round: 2
+      batch_open_candidates: [3, 5]
+      alternate_pools: true
+      randomize: true
+      off_window_policy: "skip_no_backfill"
+    tone:
+      max_chars: 30
+      recommended_chars: [10, 30]
+      max_sentences: 2
+      question_ratio_target:
+        same_topic: 0.20
+        viral: 0.13
+      question_ratio_total_max: 0.167
+      question_max:
+        total: 5
+        same_topic: 3
+        viral: 2
+      praise_required: true
+      same_frequency_required: true
+      question_last_when_used: true
+      no_profile_cta: true
+      no_external_links: true
+      no_contact_info: true
+      ai_admission:
+        enabled: true
+        policy: admit_openly
+        reply_text: "是 AI 辅助整理的实战笔记，内容均由博主实测把关"
+    cooldown:
+      same_author_days: 7
+      same_phrase_days: 7
+      same_opening_days: 7
+    follow_back:
+      enabled: true
+      daily_max: 10
+      max_per_round: 2
+      min_gap_minutes: 10
+      max_age_hours: 24
+      skip_self: true
+      verify_previous_comment: true
+      on_risk_signal: stop
+
+compliance:
+  banned_terms:
+    - "最好"
+    - "最佳"
+    - "最优"
+    - "100%"
+    - "保证"
+    - "包过"
+    - "永久"
+    - "必领"
+    - "0成本"
+    - "国家级"
+    - "唯一"
+    - "顶级"
+    - "极品"
+    - "全网最低"
+  banned_patterns:
+    - "https?://"
+    - "www[.]"
+    - "微信|VX|vx|QQ"
+    - "加我|私信我|关注我|互关|扫码|二维码"
+  high_risk_domains:
+    - "medical"
+    - "legal"
+    - "finance"
+    - "policy"
+  source_required_for_numbers: true
+
+browser:
+  adapter: "playwright-mcp"
+  tab_lifecycle:
+    required: true
+    close_on_success: true
+    close_on_error_or_stop: true
+    preserve_unowned_tabs: true
+    max_residual_task_tabs: 0
+    max_candidate_tabs: 5
+    label_prefix_format: "XHS-<task>-<YYYYMMDD-HHMMSS>-<seq>"
+  require_explicit_tab_id: true
+  healthy_call_timeout_seconds: 20
+  upload_timeout_seconds: 180
+  stop_on:
+    - "captcha"
+    - "rate_limit"
+    - "login_required"
+    - "risk_control"
+    - "repeated_submit_failure"
+
+workspace:
+  reports_dir: "data/reports"
+  logs_dir: "data/logs"
+  outreach_ledger: "data/outreach.jsonl"

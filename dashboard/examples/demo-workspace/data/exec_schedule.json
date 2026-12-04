@@ -1,0 +1,103 @@
+{
+  "version": "1.2",
+  "period": {
+    "start": "__D-2__",
+    "end": "__D+4__"
+  },
+  "days": [
+    {
+      "date": "__D-1__",
+      "status": "publish",
+      "slots": [
+        {
+          "slot": "image",
+          "pillar": "日常效率清单",
+          "status": "published",
+          "package": "publish/demo_card_01",
+          "title": "冰箱分区不浪费，照这3层摆",
+          "package_produced": true,
+          "package_checked": true,
+          "platform_mounted": true,
+          "scheduled_at": "__D-1__ 07:30",
+          "note_id": "demo_n03"
+        }
+      ]
+    },
+    {
+      "date": "__TODAY__",
+      "status": "publish",
+      "slots": [
+        {
+          "slot": "image",
+          "pillar": "日常效率清单",
+          "status": "published",
+          "package": "publish/demo_card_01",
+          "title": "换季整理衣柜，先扔这3类占地方的",
+          "package_produced": true,
+          "package_checked": true,
+          "checker_result": "ok:true / 0 error / 0 warning",
+          "platform_mounted": true,
+          "scheduled_at": "__TODAY__ 07:30",
+          "note_id": "demo_n01"
+        },
+        {
+          "slot": "video",
+          "pillar": "家庭财务整理",
+          "status": "scheduled",
+          "package": "publish/demo_card_02",
+          "title": "年底家庭对账，先查这3张表少花钱",
+          "package_produced": true,
+          "package_checked": true,
+          "platform_mounted": true,
+          "scheduled_at": "__TODAY__ 19:30",
+          "note_id": "demo_n02"
+        }
+      ]
+    },
+    {
+      "date": "__D+1__",
+      "status": "publish",
+      "slots": [
+        {
+          "slot": "image",
+          "pillar": "家庭财务整理",
+          "status": "scheduled",
+          "package": "publish/demo_card_02",
+          "title": "年底家庭对账，先查这3张表少花钱",
+          "package_produced": true,
+          "package_checked": true,
+          "checker_result": "ok:true / 0 error / 0 warning",
+          "platform_mounted": true,
+          "scheduled_at": "__D+1__ 07:30",
+          "note_id": "demo_n04"
+        }
+      ]
+    },
+    {
+      "date": "__D+2__",
+      "status": "publish",
+      "slots": [
+        {
+          "slot": "image",
+          "pillar": "消费避坑实测",
+          "status": "to_produce",
+          "package": null,
+          "title": "买小家电前先问这3句，少交智商税"
+        }
+      ]
+    },
+    {
+      "date": "__D+3__",
+      "status": "publish",
+      "slots": [
+        {
+          "slot": "image",
+          "pillar": "实用生活技巧",
+          "status": "to_produce",
+          "package": null,
+          "title": "下班20分钟备菜法，一周少点4顿外卖"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "title": "生活效率派 · 14 维运营诊断报告",
+  "account": {
+    "name": "生活效率派",
+    "followers_total": 468
+  },
+  "scope": "近 7 日账号总览 + 8 篇核心样本",
+  "overall": {
+    "notes": 8,
+    "views": 20340,
+    "views_median": 2520,
+    "cover_ctr": 8.6,
+    "likes": 710,
+    "collects": 976,
+    "comments": 126,
+    "shares": 188,
+    "follows": 167
+  },
+  "dimensions": [
+    {
+      "name": "1 账号增长",
+      "status": "ok",
+      "availability": "available",
+      "text": "近 7 日净涨粉 +97（新增 108 / 掉粉 11），日均 +13.9 粉，高于日目标 +8 粉。",
+      "tag": "available"
+    },
+    {
+      "name": "2 封面点击率",
+      "status": "ok",
+      "availability": "available",
+      "text": "整体封面 CTR 8.6%，图文均达标（目标 ≥6.0%），S 公式数字承诺标题表现最稳。",
+      "tag": "available"
+    },
+    {
+      "name": "3 收藏转化率",
+      "status": "ok",
+      "availability": "available",
+      "text": "收藏/观看 4.8%（目标 ≥4.0%），家庭财务与收纳清单类收藏率领先。",
+      "tag": "available"
+    },
+    {
+      "name": "4 主页访客承接",
+      "status": "ok",
+      "availability": "available",
+      "text": "近 7 日主页访客 586，访客→关注转化率 18.4%（目标 ≥12%），主页定位清晰。",
+      "tag": "available"
+    },
+    {
+      "name": "5 评论区互动",
+      "status": "warn",
+      "availability": "available",
+      "text": "近 48h 待回复 2 条（均在 2h SLA 内），高意向留言者转粉空间大，建议回复后顺手主页回访。",
+      "tag": "available"
+    },
+    {
+      "name": "6 双池外联均衡",
+      "status": "ok",
+      "availability": "available",
+      "text": "队列已切换爆款/同主题严格交替，24h 关注回扫保持在日限额内。",
+      "tag": "available"
+    },
+    {
+      "name": "7 图文 vs 视频",
+      "status": "ok",
+      "availability": "available",
+      "text": "图文 CTR 均值 9.5%，视频完播率 31.4%（目标 ≥25%），早图晚视双轨健康。",
+      "tag": "available"
+    },
+    {
+      "name": "8 发布节奏",
+      "status": "ok",
+      "availability": "available",
+      "text": "早 07:30 图文 + 晚 19:30 视频准点率 100%，首评缺口归零。",
+      "tag": "available"
+    },
+    {
+      "name": "9 标题公式",
+      "status": "ok",
+      "availability": "available",
+      "text": "S 公式（痛点+数字承诺）篇均观看 3,032，显著高于泛泛描述型标题。",
+      "tag": "available"
+    },
+    {
+      "name": "10 支柱分布",
+      "status": "ok",
+      "availability": "available",
+      "text": "家庭财务整理与日常效率清单贡献 76% 新增粉丝，可作为下周核心支柱。",
+      "tag": "available"
+    },
+    {
+      "name": "11 静默窗与风控",
+      "status": "ok",
+      "availability": "available",
+      "text": "静默窗 02:00-06:30，相邻外联间隔 ≥10 分钟，近期 0 风控拦截。",
+      "tag": "available"
+    },
+    {
+      "name": "12 赞藏转化池",
+      "status": "warn",
+      "availability": "available",
+      "text": "赞藏池仍有 4 位「赞+收藏」双行为未关注高意向用户待回访，预计可转粉 1–2 人。",
+      "tag": "available"
+    },
+    {
+      "name": "13 完播留存曲线",
+      "status": "none",
+      "availability": "unavailable",
+      "text": "单篇 2 秒/5 秒留存曲线未取到，按口径红线保持缺失不估算。",
+      "tag": "unavailable"
+    },
+    {
+      "name": "14 流量来源细分",
+      "status": "none",
+      "availability": "unavailable",
+      "text": "搜索/推荐单篇拆分字段未取到，仅作留痕待后续接入。",
+      "tag": "unavailable"
+    }
+  ],
+  "availability_counts": {
+    "available": 12,
+    "unavailable": 2
+  },
+  "coverage": {
+    "views": 1.0,
+    "cover_ctr": 1.0,
+    "collects": 1.0,
+    "follows": 1.0
+  },
+  "actions": [
+    "优先回访赞藏目标池 4 位双行为（赞+收藏）未关注用户",
+    "在 2 小时 SLA 内回复评论区 2 条新增提问，并将提问痛点沉淀为下周图文选题",
+    "保持晚间 19:00-23:30 进粉高峰的爆款/同主题交替外联节奏"
+  ],
+  "missing": [
+    "单篇2秒/5秒留存",
+    "单篇流量来源拆分"
+  ],
+  "analysis_caveats": [
+    "本文件为演示工作区合成数据，用于体验完整工作台功能。"
+  ]
+}

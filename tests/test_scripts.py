@@ -332,7 +332,7 @@ class XiaohongshuOpsTests(unittest.TestCase):
 
     def test_ledger_blocks_outside_window_gap_and_round_overflow(self):
         tz = ZoneInfo("Asia/Shanghai")
-        at = datetime(2026, 10, 25, 8, 0, tzinfo=tz)
+        at = datetime(2026, 10, 25, 4, 0, tzinfo=tz)
         errors = validate_success_record(
             self.config, [], at, "same_topic", "具体内容很实在，我也同频。", "r1", "u1", "https://example/1"
         )
@@ -402,8 +402,8 @@ class XiaohongshuOpsTests(unittest.TestCase):
         tz = ZoneInfo("Asia/Shanghai")
         schedule = self.config["engagement"]["outreach"]["scheduling"]
         for hh, mm, allowed in [
-            (0, 30, True), (1, 45, True), (9, 45, True), (18, 20, True), (23, 45, True),
-            (2, 30, False), (8, 0, False), (9, 0, False),
+            (0, 30, True), (1, 45, True), (6, 45, True), (8, 0, True), (9, 45, True), (18, 20, True), (23, 45, True),
+            (2, 30, False), (4, 0, False), (6, 15, False),
         ]:
             at = datetime(2026, 11, 12, hh, mm, tzinfo=tz)
             errors = validate_success_record(
@@ -415,7 +415,7 @@ class XiaohongshuOpsTests(unittest.TestCase):
         self.assertEqual(window_tag(datetime(2026, 11, 12, 0, 30, tzinfo=tz), schedule), "peak")
         self.assertEqual(window_tag(datetime(2026, 11, 12, 19, 30, tzinfo=tz), schedule), "peak")
         self.assertEqual(window_tag(datetime(2026, 11, 12, 11, 0, tzinfo=tz), schedule), "regular")
-        self.assertEqual(window_tag(datetime(2026, 11, 12, 8, 0, tzinfo=tz), schedule), "off_window")
+        self.assertEqual(window_tag(datetime(2026, 11, 12, 4, 0, tzinfo=tz), schedule), "off_window")
 
     def test_ledger_blocks_question_position_and_multiple_questions(self):
         tz = ZoneInfo("Asia/Shanghai")

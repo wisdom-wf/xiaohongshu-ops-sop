@@ -1,0 +1,42 @@
+{
+  "ok": true,
+  "checked_at": "__NOW_ISO__",
+  "source": "demo-fixture",
+  "method": "readonly-notification-scan",
+  "scope": "48h",
+  "sla_hours": 2,
+  "window_hours": 48,
+  "own_uid": "demo-account-001",
+  "gaps": [
+    {
+      "author": "青柠气泡水",
+      "comment": "租房党没有大衣柜，挂衣架怎么防尘比较好？",
+      "note_title": "换季整理衣柜，先扔这3类占地方的",
+      "note_id": "demo_n01",
+      "age_hours": 0.8,
+      "overdue": false,
+      "at": "__TODAY__T16:45:00+08:00",
+      "verify_needed": true
+    },
+    {
+      "author": "橘子汽水儿",
+      "comment": "家庭备用金建议留几个月的固定开支呀？",
+      "note_title": "普通家庭年底对账，先查这3张表",
+      "note_id": "demo_n02",
+      "age_hours": 1.3,
+      "overdue": false,
+      "at": "__TODAY__T16:15:00+08:00",
+      "verify_needed": true
+    }
+  ],
+  "excluded": [],
+  "count": 2,
+  "overdue_count": 0,
+  "oldest_age_hours": 1.3,
+  "notifications_parsed": 18,
+  "error": null,
+  "note": "演示模式内置 2 条 2h SLA 内待回复有效提问",
+  "browser": {
+    "residual_tabs": 0
+  }
+}

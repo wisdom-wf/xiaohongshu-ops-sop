@@ -3,5 +3,9 @@ __pycache__/
 .DS_Store
 .env
 *.cookies
-data/
+/data/
+/dashboard/data/
+dashboard/*.log
+dashboard/.board.pid
+dashboard/.python_path
 *.tmp

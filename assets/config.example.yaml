@@ -157,10 +157,10 @@ engagement:
       # 晚间是多数账号的流量高峰：窗口拆成同日多段 + 高峰优先。
       # 运营日按自然日归属，不用跨日窗口（如 09:30-02:00），避免配额被劈成两天。
       # 晚间场允许跨零点连续执行，跨零点留言计入新一天配额，不算补量。
-      active_windows: ["00:00-02:00", "09:30-24:00"]
+      active_windows: ["00:00-02:00", "06:30-24:00"]
       peak_windows: ["00:00-02:00", "18:00-24:00"]
       peak_share: 0.6
-      quiet_window: "02:00-09:30"
+      quiet_window: "02:00-06:30"
       night_session_policy: "allow_peak_continuation"
       min_gap_minutes: 10
       max_per_rolling_60m: 3
