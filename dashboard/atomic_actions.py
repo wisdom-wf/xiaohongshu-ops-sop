@@ -370,8 +370,14 @@ def _build_agent_instruction(spec: dict, params: dict) -> str:
             f"首图承诺句：{params.get('promise') or '请按规则先写完整承诺句'}\n"
             f"痛点/参考钩子：{params.get('hook') or params.get('source_ref') or '—'}\n"
             f"目标发布包目录：{params.get('package') or '请在 publish/ 下按规范新建目录'}\n"
-            "严格按 SKILL.md 与 references/image-visual-rules.md 产出发布包并运行 check_publish_package.py --json 确认 ok:true，"
-            "随后回写 dashboard/data/topics.json（package 与 stage='ready'）；**停在质检完成，严禁自动发布**。"
+            + (
+                "严格按 SKILL.md 与 references/content-quality.md 制作视频发布包：旁白使用高质量自然 TTS（严禁系统机械音），"
+                "竖屏底部必须叠加深色渐变托底且内嵌字幕 MarginV ≥ 460，运行 scripts/video_bottom_scrim.py check 确认白字对比度 ≥4.5:1 "
+                "并运行 check_publish_package.py --kind video --json 确认 ok:true，"
+                if params.get("kind") == "video"
+                else "严格按 SKILL.md 与 references/image-visual-rules.md 产出图文发布包并运行 check_publish_package.py --kind image --json 确认 ok:true，"
+            )
+            + "随后回写 dashboard/data/topics.json（package 与 stage='ready'）；**停在质检完成，严禁自动发布**。"
         ),
         "publish_package": (
             f"【原子指令·发布包上线（{'挂平台定时' if params.get('publish_mode') != 'now' else '立即公开发布'}）】\n"

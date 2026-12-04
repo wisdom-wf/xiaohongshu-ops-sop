@@ -493,6 +493,21 @@ class XiaohongshuOpsTests(unittest.TestCase):
         )
         self.assertTrue(any("same comment opening" in x for x in errors), errors)
 
+    def test_video_bottom_scrim_raises_contrast(self):
+        from PIL import Image
+        import video_bottom_scrim as vbs
+
+        cream = Image.new("RGBA", (1080, 1920), (244, 239, 230, 255))
+        before = vbs.measure_frame_bottom_contrast(cream)
+        self.assertFalse(before["pass"], before)
+        self.assertLess(before["worst_15pct_contrast"], 2.0)
+
+        scrim = vbs.build_scrim_image(1080, 1920)
+        after_img = Image.alpha_composite(cream, scrim)
+        after = vbs.measure_frame_bottom_contrast(after_img)
+        self.assertTrue(after["pass"], after)
+        self.assertGreaterEqual(after["worst_15pct_contrast"], 10.0)
+
 
 if __name__ == "__main__":
     unittest.main()
