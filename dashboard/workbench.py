@@ -764,6 +764,13 @@ def _build_schedule(moment: datetime, cfg: dict) -> dict:
     for it in items:
         by_date[it["date"]].append(it)
 
+    content_cfg = cfg.get("content") or {}
+    daily_max = int(content_cfg.get("daily_max_notes") or 2)
+    mix_cfg = content_cfg.get("daily_mix_ceiling") or {}
+    # 一天双图文（时间错开且总条数 ≤ daily_max）不算冲突；默认 image 上限 2、video 上限 1
+    image_ceiling = int(mix_cfg.get("image") if mix_cfg.get("image") is not None else daily_max)
+    video_ceiling = int(mix_cfg.get("video") if mix_cfg.get("video") is not None else 1)
+
     conflicts = []
     for dt, arr in sorted(by_date.items()):
         if dt < today_str:
@@ -772,10 +779,12 @@ def _build_schedule(moment: datetime, cfg: dict) -> dict:
         active_vids = [x for x in arr if x["kind"] == "video" and x["status"] not in ("skip", "cancelled")]
         active_all = [x for x in arr if x["status"] not in ("skip", "cancelled")]
         reasons = []
-        if len(active_imgs) > 1:
-            reasons.append(f"当日挂了 {len(active_imgs)} 条图文（超 daily_mix_ceiling image=1）")
-        if len(active_all) > 2:
-            reasons.append(f"当日总槽位 {len(active_all)} 条（含待产视频，存在单日超 2 条风险）")
+        if len(active_imgs) > image_ceiling:
+            reasons.append(f"当日挂了 {len(active_imgs)} 条图文（超 daily_mix_ceiling image={image_ceiling}）")
+        if len(active_vids) > video_ceiling:
+            reasons.append(f"当日挂了 {len(active_vids)} 条视频（超 daily_mix_ceiling video={video_ceiling}）")
+        if len(active_all) > daily_max:
+            reasons.append(f"当日总槽位 {len(active_all)} 条（超每日上限 {daily_max} 条）")
         # 同日同时间撞槽
         times = Counter(x["time"] for x in active_all if x["status"] in ("scheduled", "queued"))
         for t_val, c in times.items():

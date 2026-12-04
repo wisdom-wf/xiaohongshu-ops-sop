@@ -118,6 +118,12 @@ class XiaohongshuOpsTests(unittest.TestCase):
         errors = [x for x in validate_config(config) if x["level"] == "error"]
         self.assertTrue(any(x["code"] == "daily_mix" for x in errors), errors)
 
+        # 一天双图文（image=2, video=1, daily_max_notes=2）合法不算冲突
+        config = deepcopy(self.config)
+        config["content"]["daily_mix_ceiling"] = {"video": 1, "image": 2}
+        errors = [x for x in validate_config(config) if x["level"] == "error"]
+        self.assertFalse(any(x["code"] == "daily_mix" for x in errors), errors)
+
     def test_automation_must_stay_manual_only_and_explicitly_approved(self):
         config = deepcopy(self.config)
         del config["automation"]

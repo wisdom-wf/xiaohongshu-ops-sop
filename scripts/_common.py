@@ -332,10 +332,9 @@ def validate_config(config: dict[str, Any]) -> list[dict[str, str]]:
         try:
             video_ceiling = int(mix["video"])
             image_ceiling = int(mix["image"])
-            total_mix = video_ceiling + image_ceiling
             if video_ceiling < 0 or image_ceiling < 0:
                 issue("error", "daily_mix", "daily_mix_ceiling values must be non-negative")
-            if isinstance(daily_max, (int, float)) and total_mix > daily_max:
+            if isinstance(daily_max, (int, float)) and (video_ceiling > daily_max or image_ceiling > daily_max):
                 issue("error", "daily_mix", "daily_mix_ceiling exceeds daily_max_notes")
         except (TypeError, ValueError):
             issue("error", "daily_mix", "daily_mix_ceiling values must be integers")
