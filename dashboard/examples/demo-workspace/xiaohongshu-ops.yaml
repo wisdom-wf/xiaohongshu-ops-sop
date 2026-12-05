@@ -24,7 +24,7 @@ content:
   daily_max_notes: 2
   daily_mix_ceiling:
     video: 1
-    image: 1
+    image: 2
   pillars:
     - name: "家庭财务整理"
       ratio: 0.45
