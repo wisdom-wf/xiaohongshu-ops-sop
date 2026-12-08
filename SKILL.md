@@ -2,7 +2,7 @@
 name: xiaohongshu-ops-sop
 description: "小红书账号运营全流程 SOP：选题、标题与封面、图文/视频生产与质检、发布排期、14 维数据复盘、评论区服务、双池外联互动、付费生成预算门禁。Use when the user asks to 运营小红书、做选题/标题/封面、写笔记文案、图文卡片质检、发布/排期、分析账号数据/复盘、回复评论/私信、做同主题或爆款帖外联互动，或把小红书运营做成可审计的自动化闭环。Do not use for unrelated generic social-media advice."
 metadata:
-  version: "1.3.2"
+  version: "1.4.0"
 ---
 
 # 小红书运营 SOP（Xiaohongshu Ops SOP）
@@ -86,10 +86,17 @@ python3 <skill-dir>/scripts/analyze_metrics.py \
 
 触发：「今天发什么」「排一周」「给我选题」。
 
-- 读 `references/content-quality.md`。
-- 从内容支柱、近期表现、选题池、评论区需求出发。
-- 宁要一个具体的人类决策，不要一个大词。
+- 读 `references/content-quality.md` 与 `references/comment-idea-bank.md`。
+- 从内容支柱、近期表现、选题池、**评论创意库（高频痛点聚类 + 词云洞察）**出发。
+- 宁要一个具体的人类决策，不要一个大词；同一具体疑问出现 ≥2 位独立读者即优先立项，踩坑/纠偏（损失厌恶）角度优先。
 - 每个选题写清：人群、场景、损失/收益、可执行动作、证据来源、最佳形式、为什么是现在。
+
+```bash
+# 从日常评论同步创意库、生成词云并输出多日排期建议
+python3 <skill-dir>/scripts/comment_bank.py sync --config xiaohongshu-ops.yaml
+python3 <skill-dir>/scripts/build_comment_wordcloud.py --config xiaohongshu-ops.yaml
+python3 <skill-dir>/scripts/plan_comment_topics.py --config xiaohongshu-ops.yaml --start-date YYYY-MM-DD --days 7
+```
 
 ### `create` — 内容生产
 
@@ -274,6 +281,7 @@ python3 <skill-dir>/scripts/gen_guard.py status
 | `references/source-policy.md` | 事实、来源、隐私、许可与版本治理 |
 | `references/budget-gate.md` | 付费生成预算门禁 R1–R8 |
 | `references/workbench.md` | 本地运营工作台与内容生成板块的 AI 协作规范、回写契约与原子执行纪律 |
+| `references/comment-idea-bank.md` | 评论创意库收集、高频新选题提取、词云洞察与多日排期 SOP |
 
 ## Scripts
 
@@ -288,5 +296,9 @@ python3 <skill-dir>/scripts/gen_guard.py status
 | `check_publish_package.py` | 发布包检查：标题、合规、数字、图文视觉复核硬门 |
 | `analyze_metrics.py` | 14 维 Markdown/JSON 账号报告（覆盖率与可用性标注） |
 | `gen_guard.py` | 付费生成预算闸门/台账/单价校准（零依赖） |
+| `video_bottom_scrim.py` | 9:16 竖屏视频手机端底部深色托底与白字对比度检测 |
+| `comment_bank.py` | 评论创意库：同步回复/巡检/全量归档、痛点聚类、提取 ≥2 人高频新选题 |
+| `plan_comment_topics.py` | 基于评论创意库与词云自动推荐新选题并生成多日排期（图文/视频交替 + 模板轮换） |
+| `build_comment_wordcloud.py` | 基于读者原话生成语义四色评论区词云 PNG 与 Top 30 高频词 JSON |
 
 自测：`python3 -m unittest discover -s <skill-dir>/tests -v`

@@ -26,11 +26,33 @@
 - **质检硬门**：图文视觉负向规则 V01–V10、事实与合规检查
 - **发布排期**：每日总上限 2 条（支持 1 图文 + 1 视频或错峰双图文，一天双图文不算冲突）、窗口随机、排期锁、发布后回读核验、网页端发布实测坑清单
 - **数据复盘**：14 维诊断、24h/72h 检查点、缺失数据口径红线
-- **评论区服务**：作者首评、2 小时回复、回复绑定核验
+- **评论区服务与评论创意库**：作者首评、2 小时回复（含楼中楼二级追问）、回复绑定核验；自动沉淀全量评论进**评论创意库**，一键生成**评论区词云**，按「≥2 位独立读者追问 + 损失厌恶加权」自动提取新选题并生成多日排期
 - **双池外联**：同主题 15 + 爆款 15 计划上限、评论情绪模型、问句比例、冷却与限流、关注回扫、风控停止条件
 - **定时编排（授权后）**：合并优先、附带挂班次、调度器三限制、结果四问、数据新鲜度护栏
 - **付费生成预算门禁**：先授权、再预算、后记账（R1–R8）
 - **本地涨粉运营工作台（Workbench）**：北极星涨粉漏斗、06:30 起纵向双翼时间线、三大转粉目标池、内容生成板块（脑暴/选题库/同行爆款参考/一键制作、质检与上线挂定时）、19 项原子指令台、发布排期审稿（含视频流式播放）与 14 维数据诊断
+
+## 亮点二：评论区自动变成「选题创意库」——收集 → 词云 → 新选题 → 排期闭环
+
+做小红书最怕「发完十篇就不知道下一篇写什么」。事实上，**读者在评论区留下的每一个追问、踩坑和纠偏，都是最精准的下一篇爆款选题**。
+
+本技能把日常评论区运营沉淀为一套自动化闭环（详见 [`references/comment-idea-bank.md`](references/comment-idea-bank.md)）：
+
+1. **自动收集与去重沉淀（`scripts/comment_bank.py`）**：日常回复流水（`reply_log.jsonl`）、通知页巡检（`reply_gaps.json`，含楼中楼二级追问）与历史全量归档（`raw_comments_archive.json`）自动按稳定 `entry_id` 合并入库，自动识别「踩坑 / 纠偏 / 追问 / 提问 / 经验」六类意图，并刷新 `comment_ideas.md` 创意看板。
+2. **评论区词云洞察（`scripts/build_comment_wordcloud.py`）**：只取真实读者原话（剔除作者答复、纯致谢与表情码），按「出现在多少条评论中」的文档频次加权，输出 **2000×1260 零重叠语义四色词云图** + Top 30 高频词 JSON，一眼看清粉丝最关注什么、卡在哪一步：
+
+![评论区词云示例](listing/使用指南配图/评论区词云示例.png)
+
+3. **高频痛点提取新选题 + 自动多日排期（`scripts/plan_comment_topics.py`）**：自动筛出「≥2 位独立读者追问」的高频聚类，按**损失厌恶（踩坑/纠偏）权重**排序，结合账号的早间图文窗 / 晚间视频窗、图文与视频交替节奏及视频模板轮换（连续 3 条不重模板），一键生成带**读者原话 Hook 证据**的多日排期表。
+
+```bash
+# 1. 同步评论创意库并刷新创意看板
+python3 scripts/comment_bank.py sync --config xiaohongshu-ops.yaml
+# 2. 生成评论区读者关注词云 PNG 与词频统计 JSON
+python3 scripts/build_comment_wordcloud.py --config xiaohongshu-ops.yaml
+# 3. 基于评论库与词云输出未来 7 天选题与排期建议
+python3 scripts/plan_comment_topics.py --config xiaohongshu-ops.yaml --start-date 2026-12-12 --days 7 --markdown data/reports/comment_schedule.md
+```
 
 ## 配套本地运营工作台（Workbench）
 
@@ -318,8 +340,8 @@ python3 scripts/video_bottom_scrim.py apply --in publish/<slug>/成片.mp4 --out
 
 ```text
 ├── SKILL.md              # 主流程 SOP（AI 助手入口）
-├── references/           # 10 篇分环节规则文档（含工作台 AI 协作规范 workbench.md）
-├── scripts/              # 10 个 Python 检查/工具脚本（排期/质检/台账/发布包/报告/预算闸门/视频底部托底）
+├── references/           # 11 篇分环节规则文档（含工作台规范 workbench.md、评论创意库 comment-idea-bank.md）
+├── scripts/              # 13 个 Python 检查/工具脚本（含评论创意库/选题排期/词云/视频托底）
 ├── dashboard/            # 本地涨粉运营工作台（零前端构建依赖，支持 --demo 与 --workspace）
 │   ├── README.md         # 工作台架构、HTTP API、数据 Schema 与部署排障手册
 │   ├── server.py         # 本地 HTTP 服务（仅监听 127.0.0.1:8770）
@@ -332,11 +354,11 @@ python3 scripts/video_bottom_scrim.py apply --in publish/<slug>/成片.mp4 --out
 │   ├── examples/         # 内置 Demo 工作区（自动平移到当日日期，不污染仓库）
 │   └── board.sh          # 启停与 macOS 开机自启动脚本（LaunchAgent）
 ├── assets/               # 配置模板 + 7 个填写模板
-├── tests/                # 27 项单元测试（SOP 脚本 + 视频托底对比度 + 工作台引擎）
+├── tests/                # 34 项单元测试（SOP 脚本 + 评论创意库/选题排期/词云 + 视频托底 + 工作台引擎）
 ├── listing/              # 上架物料：介绍文案、封面图、.skill 安装包、图文使用指南、工作台截图
 │   ├── 工作台截图/        # 9 张工作台高清实机界面截图（含上线发布弹窗与双图文排期）
 │   ├── 使用指南.md        # 大白话教程（安装→配置→日常话术→FAQ）
-│   ├── 使用指南配图/      # 全流程图、封面合格对比图
+│   ├── 使用指南配图/      # 全流程图、封面合格对比图、评论区词云示例图
 │   ├── 使用指南卡片/      # 8 张 1080×1440 小红书卡片，可直接发布
 │   ├── 实战案例.md        # 应用案例：生活黑客007（规则来源+分享码）
 │   └── 实战案例/          # 账号分享海报（含二维码）
@@ -367,7 +389,7 @@ python3 scripts/video_bottom_scrim.py apply --in publish/<slug>/成片.mp4 --out
 
 ## 变更说明
 
-版本与逐条变更见 [CHANGELOG.md](CHANGELOG.md)。当前版本 **1.3.2**：新增 9:16 竖屏视频手机端底部深色渐变托底与白字对比度自动检测工具（`scripts/video_bottom_scrim.py`），并打通工作台三处「📤 上线」发布/挂定时入口与视频流式预览；1.3.0 新增「内容生成（Content Studio）」板块；1.2.0 合入本地涨粉运营工作台与图文专章；1.1.1 新增 WorkBuddy 专章；1.1.0 新增定时编排与结果判据；1.0.0 为初始公开版。
+版本与逐条变更见 [CHANGELOG.md](CHANGELOG.md)。当前版本 **1.4.0**：固化「评论区自动收集 → 评论创意库提取新选题 → 多日选题排期 → 评论区词云」全链路脚本（`comment_bank.py` / `plan_comment_topics.py` / `build_comment_wordcloud.py`）、SOP 文档与词云示例；1.3.2 新增竖屏视频底部深色托底与白字对比度检测；1.3.0 新增内容生成板块；1.2.0 合入本地涨粉运营工作台；1.1.1 新增 WorkBuddy 专章；1.1.0 新增定时编排与结果判据；1.0.0 为初始公开版。
 
 ## 许可
 

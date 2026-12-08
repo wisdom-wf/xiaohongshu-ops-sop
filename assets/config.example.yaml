@@ -307,3 +307,44 @@ workspace:
   reports_dir: "data/reports"
   logs_dir: "data/logs"
   outreach_ledger: "data/outreach.jsonl"
+
+# 评论创意库、词云与基于评论区的选题排期配置（可选，按你的垂类自定义）
+comment_bank:
+  # 同一痛点聚类达到多少位独立读者追问即自动进入可立项选题池
+  min_readers_to_pitch: 2
+  # 踩坑/纠偏类留言（损失厌恶角度）的排序权重倍数
+  loss_aversion_boost: 1.5
+  # 痛点聚类规则（可选；不填时自动按 content.pillars 与笔记标题兜底归组）
+  clusters: []
+  # 例：
+  #   - name: "高频办事/防坑方向A"
+  #     pillar: "核心垂类"
+  #     keywords: ["关键词1", "关键词2", "关键词3"]
+  tag_keywords: []
+  regions: []
+  # 视频模板轮换表（排期时自动确保连续 3 条视频不重复同一模板）
+  video_templates:
+    - id: "T1"
+      name: "纸面透视讲解"
+      best_for: "流程拆解、概念区分、避坑步骤"
+    - id: "T2"
+      name: "深色立体多屏"
+      best_for: "金额对比、政策测算、多维对照"
+    - id: "T3"
+      name: "鲜色角色叙事"
+      best_for: "真实案例故事、踩坑经历还原"
+    - id: "T4"
+      name: "明暗快切锐评"
+      best_for: "高频误区辟谣、强对比反转"
+  wordcloud:
+    # 垂类自定义词典（防止专词被切碎）
+    custom_terms: []
+    # 同义归一化映射，如 {"旧称": "统一称呼"}
+    synonyms: {}
+    extra_stopwords: []
+    keep_numbers: []
+    # 语义四色词表（pain=砖红痛点 / action=深墨蓝动作疑问 / context=青绿地域场景）
+    categories:
+      pain: []
+      action: []
+      context: []

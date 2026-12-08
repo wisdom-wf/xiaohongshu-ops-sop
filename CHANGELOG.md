@@ -7,6 +7,29 @@
 
 ---
 
+## 1.4.0（2026-12-08）
+
+**主题：固化「评论区自动收集 → 评论创意库提取新选题 → 选题排期 → 评论区词云」全链路能力，让任何账号都能从读者真实评论中自动孵化下一批爆款选题。**
+
+### 新增
+
+- **`scripts/comment_bank.py`（评论创意库与高频新选题提取）**：
+  - 统一接入 `reply_log.jsonl`、`reply_gaps.json`（含楼中楼二级追问）与 `raw_comments_archive.json` 三路数据源，按稳定 `entry_id` 幂等合并、不覆盖人工孵化状态（`raw → candidate → pitched → produced → archived`）。
+  - 支持通过 `xiaohongshu-ops.yaml` 自定义 `comment_bank.clusters / tag_keywords / regions` 并自动过滤账号本人答复；未配置时按 `content.pillars` 与来源笔记标题兜底归组。
+  - 自动识别 `correction / pitfall / followup / question / experience / statement` 六类意图，筛出「≥2 位独立读者追问」的可立项聚类并生成 `comment_ideas.md` 看板。
+- **`scripts/plan_comment_topics.py`（基于评论创意库与词云的自动选题排期）**：
+  - 按「独立读者数 + 踩坑/纠偏损失厌恶加权 + 追问深度 + 词云高频命中」排序候选方向，自动分配图文（早间窗）与视频（晚间窗）并随机化发布分钟。
+  - 自动执行反同质化规则：避免连续 3 天同一形态、连续 3 条视频不重复同一模板（默认 T1–T4，可配置），并附带真实读者原话 Hook 证据。
+- **`scripts/build_comment_wordcloud.py`（评论区读者关注词云）**：
+  - 仅提取真实读者原话，按文档频次（出现于多少条评论）加权，支持自定义专词、同义归一、停用词与语义四色配置。
+  - 已安装 `jieba` / `Pillow` 时输出 2000×1260 零重叠杂志风词云 PNG；未安装时优雅降级为内置切词并正常输出 `comment_wordcloud_stats.json`。
+- **`references/comment-idea-bank.md`**：完整沉淀评论收集、词云洞察、选题提取与排期闭环 SOP，并注册至 `SKILL.md`（`1.3.2 → 1.4.0`）。
+- **`assets/config.example.yaml`**：新增可选 `comment_bank` 配置段。
+- **使用文档与词云配图**：新增实机词云示例图 `listing/使用指南配图/评论区词云示例.png`，同步更新 `README.md` 与 `listing/使用指南.md`（v1.4.0）图文特性说明与命令速查。
+- **`tests/test_comment_idea_bank.py`**：新增 7 项单元测试覆盖评论入库去重、二级评论配对、高频立项提取、损失厌恶排序与排期模板轮换、词云词频与 PNG 生成。
+
+---
+
 ## 1.3.2（2026-12-04）
 
 **主题：新增 9:16 竖屏视频手机端底部深色安全托底工具与白字对比度硬规则，同步升级配套文档。**
